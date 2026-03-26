@@ -60,5 +60,4 @@ AETHER relies on a strictly defined HarnessData interface to ensure seamless map
 
 The frontend uses Zustand to ingest this JSON, automatically re-rendering the Three.js canvas and passing target IDs to the glowing pulse-materials upon NLQ execution.
 
-🏆 Hackathon Context
-This project was built as a proof-of-concept prototype. The computer vision pipeline and LLM backend are currently simulated via a highly structured, hardcoded API response tailored to a specific test schematic to demonstrate UI/UX capabilities, state management, and 3D rendering logic.
+
