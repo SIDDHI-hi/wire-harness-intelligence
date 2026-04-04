@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { Stage, Layer, Rect, Text, Line, Group } from 'react-konva';
 import { useStore } from '../../store/useStore';
+import { mockDetectionResults } from '../../mockData';
 
 const COLORS = {
   default: '#262626',
@@ -17,6 +18,7 @@ const COLORS = {
 
 export const Viewer2D: React.FC = () => {
   const { data, compareMode, faultMode, pulsingIds } = useStore();
+  const [showAI, setShowAI] = useState(false);
 
   const getColor = (id: string, type: 'connector' | 'wire') => {
     if (pulsingIds.includes(id)) return COLORS.pulse;
@@ -135,6 +137,66 @@ export const Viewer2D: React.FC = () => {
           })}
           </Layer>
         </Stage>
+      )}
+
+      <button 
+        onClick={() => setShowAI(!showAI)}
+        className="absolute top-4 right-4 z-20 glass-panel text-neon-amber font-mono text-xs px-3 py-1 rounded-lg"
+      >
+        {showAI ? "📐 Show Raw Schematic" : "🔍 Show AI Detection"}
+      </button>
+
+      {showAI && dimensions.width > 0 && dimensions.height > 0 && (
+        <div 
+          className="absolute pointer-events-none z-10" 
+          style={{
+            width: 800,
+            height: 600,
+            left: dimensions.width / 2 - 400,
+            top: dimensions.height / 2 - 300,
+          }}
+        >
+          {mockDetectionResults.map(comp => {
+            const isConnector = comp.type === 'connector';
+            const isSplice = comp.type === 'splice';
+            const isWire = comp.type === 'wire';
+
+            return (
+              <div 
+                key={comp.id}
+                className={`absolute ${
+                  isConnector ? 'border-2 border-neon-amber glow-amber rounded-sm' : ''
+                } ${
+                  isSplice ? 'border-2 border-orange-400 rounded-full' : ''
+                } ${
+                  isWire ? 'border border-neon-green glow-green rounded-sm opacity-70' : ''
+                }`}
+                style={{
+                  left: comp.bbox.x,
+                  top: comp.bbox.y,
+                  width: comp.bbox.w,
+                  height: comp.bbox.h
+                }}
+              >
+                <div className={`absolute -top-4 left-0 font-mono text-[10px] whitespace-nowrap px-1 ${
+                  isConnector ? 'bg-neon-amber/20 text-neon-amber' : ''
+                } ${
+                  isSplice ? 'bg-orange-400/20 text-orange-400' : ''
+                } ${
+                  isWire ? 'bg-neon-green/20 text-neon-green' : ''
+                }`}>
+                  {comp.id} {Math.round(comp.confidence * 100)}%
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {showAI && (
+        <div className="absolute bottom-0 left-0 w-full bg-dark-900/80 text-gray-400 font-mono text-xs text-center py-1 z-20">
+          4 Connectors · 4 Wires · 1 Splice · Avg Confidence: 93.8%
+        </div>
       )}
     </div>
   );
