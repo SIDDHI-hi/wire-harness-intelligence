@@ -58,6 +58,10 @@ function App() {
             transition={{ duration: 0.8 }}
             className="flex w-full h-full"
           >
+            <div className="bg-dark-800 border border-neon-amber/20 text-neon-amber font-mono text-xs px-3 py-1 rounded-lg fixed top-3 right-3 z-50 shadow-lg shadow-black/50 pointer-events-none">
+              ⚡ AI Results — Mock Mode
+            </div>
+            
             <Sidebar />
             
             <main className="flex-1 flex flex-col p-4 gap-4 overflow-hidden relative bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-dark-800/40 via-dark-900 to-dark-900">

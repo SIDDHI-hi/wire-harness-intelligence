@@ -3,7 +3,7 @@ import { Activity, Layers, Database, Target, Zap } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 
 export const Sidebar: React.FC = () => {
-  const { faultMode, compareMode, toggleFaultMode, toggleCompareMode } = useStore();
+  const { faultMode, compareMode, toggleFaultMode, toggleCompareMode, setAppState, setDetectionResults, setUploadedImageUrl, setUploadedFile } = useStore();
 
   return (
     <aside className="w-20 lg:w-64 h-full glass-panel flex flex-col justify-between p-4 z-50 border-r border-neon-amber/20 bg-dark-900/40">
@@ -39,9 +39,23 @@ export const Sidebar: React.FC = () => {
         </nav>
       </div>
 
-      <div className="flex items-center gap-3 p-3 rounded-lg text-gray-400">
-        <Database size={24} />
-        <span className="hidden lg:block text-sm">System Connected</span>
+      <div className="flex flex-col gap-4 p-3">
+        <button 
+          onClick={() => {
+            setAppState('upload');
+            setDetectionResults([]);
+            setUploadedImageUrl(null);
+            setUploadedFile(null);
+          }}
+          className="glass-panel w-full text-xs font-mono text-neon-amber border border-neon-amber/30 rounded-lg px-3 py-2 hover:glow-amber transition-all"
+        >
+          ↑ Upload New Diagram
+        </button>
+
+        <div className="flex items-center gap-3 rounded-lg text-gray-400">
+          <Database size={24} />
+          <span className="hidden lg:block text-sm">System Connected</span>
+        </div>
       </div>
     </aside>
   );

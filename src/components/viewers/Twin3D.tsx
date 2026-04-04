@@ -66,7 +66,7 @@ const Wire3D = ({ source, target, color, isPulsing }: { source: Connector, targe
 };
 
 export const Twin3D: React.FC = () => {
-  const { data, compareMode, faultMode, pulsingIds } = useStore();
+  const { data, compareMode, faultMode, pulsingIds, detectionResults } = useStore();
 
   const getColor = (id: string, type: 'connector' | 'wire') => {
     if (pulsingIds.includes(id)) return COLORS.pulse;
@@ -81,6 +81,48 @@ export const Twin3D: React.FC = () => {
     return type === 'wire' ? COLORS.wire : '#171717';
   };
 
+  let renderConnectors = [];
+  let renderWires = [];
+
+  if (detectionResults && detectionResults.length > 0) {
+    const nodes = detectionResults.filter(d => d.type === 'connector' || d.type === 'splice');
+    
+    renderConnectors = nodes.map(d => ({
+      item: { id: d.id, x: d.bbox.x, y: d.bbox.y, width: d.bbox.w, height: d.bbox.h, label: d.label },
+      color: d.type === 'connector' ? '#f59e0b' : '#f97316',
+      isPulsing: false,
+    }));
+
+    for (let i = 1; i < nodes.length; i++) {
+      renderWires.push({
+        id: `dyn_w_${i}`,
+        source: { id: nodes[i-1].id, x: nodes[i-1].bbox.x, y: nodes[i-1].bbox.y, width: nodes[i-1].bbox.w, height: nodes[i-1].bbox.h, label: nodes[i-1].label },
+        target: { id: nodes[i].id, x: nodes[i].bbox.x, y: nodes[i].bbox.y, width: nodes[i].bbox.w, height: nodes[i].bbox.h, label: nodes[i].label },
+        color: '#10b981',
+        isPulsing: false,
+      });
+    }
+  } else {
+    renderConnectors = data.connectors.map(c => ({
+      item: c,
+      color: getColor(c.id, 'connector'),
+      isPulsing: pulsingIds.includes(c.id)
+    }));
+
+    renderWires = data.wires.map(w => {
+      const source = data.connectors.find(c => c.id === w.source);
+      const target = data.connectors.find(c => c.id === w.target);
+      if (!source || !target) return null;
+      return {
+        id: w.id,
+        source,
+        target,
+        color: getColor(w.id, 'wire'),
+        isPulsing: pulsingIds.includes(w.id)
+      };
+    }).filter(Boolean) as any[];
+  }
+
   return (
     <div className="w-full h-full bg-[#0a0a0a]">
       <Canvas camera={{ position: [0, 0, 30], fov: 50 }}>
@@ -89,28 +131,23 @@ export const Twin3D: React.FC = () => {
         <OrbitControls enableDamping dampingFactor={0.05} />
         
         {/* Draw Wires First */}
-        {data.wires.map((wire) => {
-          const source = data.connectors.find(c => c.id === wire.source);
-          const target = data.connectors.find(c => c.id === wire.target);
-          if (!source || !target) return null;
-          return (
-            <Wire3D 
-              key={wire.id}
-              source={source} 
-              target={target} 
-              color={getColor(wire.id, 'wire')}
-              isPulsing={pulsingIds.includes(wire.id)}
-            />
-          );
-        })}
+        {renderWires.map((w: any) => (
+          <Wire3D 
+            key={w.id}
+            source={w.source} 
+            target={w.target} 
+            color={w.color}
+            isPulsing={w.isPulsing}
+          />
+        ))}
 
         {/* Draw Connectors */}
-        {data.connectors.map((c) => (
+        {renderConnectors.map((c: any) => (
           <Connector3D 
-            key={c.id} 
-            item={c} 
-            color={getColor(c.id, 'connector')}
-            isPulsing={pulsingIds.includes(c.id)}
+            key={c.item.id} 
+            item={c.item} 
+            color={c.color}
+            isPulsing={c.isPulsing}
           />
         ))}
         
