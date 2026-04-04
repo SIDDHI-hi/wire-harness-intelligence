@@ -5,8 +5,8 @@ import type { GenerationStats } from '../utils/glbGenerator';
 
 interface AppState {
   // ── Navigation ──
-  appState: 'splash' | 'upload' | 'dashboard';
-  setAppState: (state: 'splash' | 'upload' | 'dashboard') => void;
+  appState: 'landing' | 'splash' | 'upload' | 'dashboard';
+  setAppState: (state: 'landing' | 'splash' | 'upload' | 'dashboard') => void;
   activePanel: 'viewer' | 'netlist' | 'ar';
   setActivePanel: (panel: 'viewer' | 'netlist' | 'ar') => void;
 
@@ -59,7 +59,7 @@ interface AppState {
 
 export const useStore = create<AppState>((set) => ({
   // Navigation
-  appState: 'splash',
+  appState: 'landing',
   setAppState: (state) => set({ appState: state }),
   activePanel: 'viewer',
   setActivePanel: (panel) => set({ activePanel: panel }),

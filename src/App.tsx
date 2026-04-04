@@ -13,6 +13,7 @@ import { NLQueryPanel } from './components/panels/NLQueryPanel';
 import { FaultHeatMapPanel } from './components/panels/FaultHeatMapPanel';
 import { NetlistTable } from './components/panels/NetlistTable';
 import { ExportButtons } from './components/panels/ExportButtons';
+import { LandingPage } from './components/layout/LandingPage';
 import { SplashScreen } from './components/layout/SplashScreen';
 import { UploadZone } from './components/layout/UploadZone';
 import { useStore } from './store/useStore';
@@ -26,6 +27,13 @@ function App() {
   return (
     <div className="flex h-screen w-full bg-dark-900 text-gray-200 overflow-hidden relative font-sans selection:bg-neon-amber/30 selection:text-neon-amber">
       <AnimatePresence mode="wait">
+        {/* ══════════════════════════════════════════════ */}
+        {/*  LANDING PAGE                                 */}
+        {/* ══════════════════════════════════════════════ */}
+        {appState === 'landing' && (
+          <LandingPage key="landing" />
+        )}
+
         {/* ══════════════════════════════════════════════ */}
         {/*  SPLASH SCREEN                                */}
         {/* ══════════════════════════════════════════════ */}

@@ -1,0 +1,14 @@
+src/components/layout/Sidebar.tsx(8,12): error TS6133: 'FileSpreadsheet' is declared but its value is never read.
+src/components/layout/Sidebar.tsx(82,32): error TS6133: 'i' is declared but its value is never read.
+src/components/layout/SplashScreen.tsx(6,18): error TS6133: 'AnimatePresence' is declared but its value is never read.
+src/components/layout/UploadZone.tsx(8,18): error TS6133: 'FileDown' is declared but its value is never read.
+src/components/layout/UploadZone.tsx(8,41): error TS6133: 'Check' is declared but its value is never read.
+src/components/layout/UploadZone.tsx(8,69): error TS6133: 'FilePlus2' is declared but its value is never read.
+src/components/panels/NetlistTable.tsx(7,31): error TS6133: 'Filter' is declared but its value is never read.
+src/components/panels/ProcessingStatus.tsx(5,17): error TS6133: 'useEffect' is declared but its value is never read.
+src/components/panels/ProcessingStatus.tsx(5,28): error TS6133: 'useState' is declared but its value is never read.
+src/components/viewers/ARViewer.tsx(11,45): error TS6133: 'Loader2' is declared but its value is never read.
+src/components/viewers/ARViewer.tsx(28,10): error TS6133: 'isModelLoaded' is declared but its value is never read.
+src/components/viewers/ARViewer.tsx(161,15): error TS2339: Property 'model-viewer' does not exist on type 'JSX.IntrinsicElements'.
+src/components/viewers/ARViewer.tsx(196,15): error TS2339: Property 'model-viewer' does not exist on type 'JSX.IntrinsicElements'.
+src/components/viewers/VRViewer.tsx(16,25): error TS6133: 'Grid' is declared but its value is never read.
