@@ -65,16 +65,26 @@ export const InspectorPanel: React.FC = () => {
               X: {Math.round(selectedComponent.bbox.x)}px<br/> Y: {Math.round(selectedComponent.bbox.y)}px<br/>
               W: {Math.round(selectedComponent.bbox.w)}px<br/> H: {Math.round(selectedComponent.bbox.h)}px
             </div>
-            <div className="bg-dark-900/50 p-2 rounded border border-white/5 flex flex-col justify-between">
+            <div className="bg-dark-900/50 p-2 rounded border border-white/5 flex flex-col gap-2">
               <div>
-                <span className="text-gray-500 block text-[10px] mb-1">SIGNAL TYPES</span>
-                {uniqueVoltages.length > 0 ? uniqueVoltages.join(', ') : 'None'}
+                <span className="text-gray-500 block text-[10px] mb-1">PINS</span>
+                <span className="text-neon-amber font-bold">{selectedComponent.pinCount ?? connectedWires.length}</span>
               </div>
-              <div className="mt-2">
-                {riskScore === 'high' ? (
-                  <span className="text-[10px] bg-red-400/20 text-red-400 px-2 py-0.5 rounded border border-red-400/30">FAULT RISK</span>
+              <div>
+                <span className="text-gray-500 block text-[10px] mb-1">SIGNAL</span>
+                {selectedComponent.signalType ? (
+                  <span className="text-[10px] bg-white/10 px-2 py-0.5 rounded text-gray-200">{selectedComponent.signalType}</span>
                 ) : (
-                  <span className="text-[10px] bg-neon-green/20 text-neon-green px-2 py-0.5 rounded border border-neon-green/30">NOMINAL</span>
+                  <span className="text-gray-500">{uniqueVoltages.length > 0 ? uniqueVoltages.join(', ') : 'None'}</span>
+                )}
+              </div>
+              <div>
+                {(selectedComponent.riskLevel === 'high' || riskScore === 'high') ? (
+                  <span className="text-[10px] bg-red-400/20 text-red-400 px-2 py-0.5 rounded border border-red-400/30">HIGH RISK</span>
+                ) : (selectedComponent.riskLevel === 'medium' || riskScore === 'medium') ? (
+                  <span className="text-[10px] bg-neon-amber/20 text-neon-amber px-2 py-0.5 rounded border border-neon-amber/30">MED RISK</span>
+                ) : (
+                  <span className="text-[10px] bg-neon-green/20 text-neon-green px-2 py-0.5 rounded border border-neon-green/30">LOW RISK</span>
                 )}
               </div>
             </div>

@@ -17,11 +17,12 @@ function App() {
 
   useEffect(() => {
     if (appState === 'dashboard') {
+      console.log('isDemoMode:', isDemoMode);
       setShowBanner(true);
-      const timer = setTimeout(() => setShowBanner(false), 3000);
+      const timer = setTimeout(() => setShowBanner(false), 6000);
       return () => clearTimeout(timer);
     }
-  }, [appState]);
+  }, [appState, isDemoMode]);
 
   return (
     <div className="flex h-screen w-full bg-dark-900 text-gray-200 overflow-hidden relative font-sans selection:bg-neon-amber/30 selection:text-neon-amber">

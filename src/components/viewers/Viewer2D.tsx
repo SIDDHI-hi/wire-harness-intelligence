@@ -17,8 +17,9 @@ const COLORS = {
 };
 
 export const Viewer2D: React.FC = () => {
-  const { data, compareMode, faultMode, pulsingIds, detectionResults, selectedComponentId, setSelectedComponentId } = useStore();
+  const { data, compareMode, faultMode, pulsingIds, detectionResults, selectedComponentId, setSelectedComponentId, uploadedImageUrl } = useStore();
   const [showAI, setShowAI] = useState(false);
+  const [scale, setScale] = useState(1);
 
   const getColor = (id: string, type: 'connector' | 'wire') => {
     if (pulsingIds.includes(id)) return COLORS.pulse;
@@ -69,7 +70,16 @@ export const Viewer2D: React.FC = () => {
   }, []);
 
   return (
-    <div ref={containerRef} className="w-full h-full relative bg-[#0a0a0a] overflow-hidden flex items-center justify-center">
+    <div 
+      ref={containerRef} 
+      className="w-full h-full relative bg-[#0a0a0a] overflow-hidden flex flex-col"
+      onWheel={(e) => {
+        e.preventDefault();
+        setScale(prev => Math.min(3, Math.max(0.3, prev + (e.deltaY < 0 ? 0.1 : -0.1))));
+      }}
+    >
+      <div className="flex-1 relative flex items-center justify-center overflow-hidden">
+        <div style={{ transform: `scale(${scale})`, transformOrigin: 'center center', transition: 'transform 0.15s ease' }} className="relative w-full h-full flex items-center justify-center">
       {(!showAI) && dimensions.width > 0 && dimensions.height > 0 && (
         <Stage width={dimensions.width} height={dimensions.height} className="absolute inset-0">
           {/* Centering the 800x600 mocked schematic content */}
@@ -228,6 +238,23 @@ export const Viewer2D: React.FC = () => {
       {showAI && (
         <div className="absolute bottom-0 left-0 w-full bg-dark-900/80 text-gray-400 font-mono text-xs text-center py-1 z-20">
           4 Connectors · 4 Wires · 1 Splice · Avg Confidence: 93.8%
+        </div>
+      )}
+      </div>{/* end scale wrapper */}
+
+      {/* Zoom controls */}
+      <div className="absolute bottom-12 right-4 z-20 flex flex-col gap-1">
+        <button onClick={() => setScale(prev => Math.min(3, prev + 0.2))} className="glass-panel font-mono text-neon-amber px-2 py-1 rounded text-sm hover:bg-white/10 transition-colors">+</button>
+        <button onClick={() => setScale(prev => Math.max(0.3, prev - 0.2))} className="glass-panel font-mono text-neon-amber px-2 py-1 rounded text-sm hover:bg-white/10 transition-colors">−</button>
+      </div>
+
+      </div>{/* end flex-1 viewer area */}
+
+      {/* Uploaded diagram preview */}
+      {uploadedImageUrl && (
+        <div className="border-t border-white/10 p-2 bg-dark-900/60">
+          <span className="font-mono text-[10px] text-gray-500 tracking-widest uppercase block mb-1">UPLOADED DIAGRAM</span>
+          <img src={uploadedImageUrl} alt="Uploaded scan" className="w-full object-contain max-h-40 rounded-lg border border-white/10 opacity-80" />
         </div>
       )}
     </div>
