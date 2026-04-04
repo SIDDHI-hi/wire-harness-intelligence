@@ -39,7 +39,7 @@ export const Sidebar: React.FC = () => {
         <nav className="flex flex-col gap-4">
           <button className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 transition-colors text-gray-300">
             <Layers size={24} className="shrink-0" />
-            <span className="hidden lg:block font-medium">Dashboard</span>
+            <span className="hidden lg:block font-medium">My Workspace</span>
           </button>
           
           <button 

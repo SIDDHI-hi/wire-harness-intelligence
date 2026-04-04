@@ -8,15 +8,13 @@ import { useStore } from './store/useStore';
 import { ExportPanel } from './components/panels/ExportPanel';
 import { InspectorPanel } from './components/panels/InspectorPanel';
 import { AccuracyPanel } from './components/panels/AccuracyPanel';
-// --- 1. NEW AI PREDICTION IMPORT ---
-import { AIPredictionPanel } from './components/panels/AIPredictionPanel'; 
+import { FloatingSearchBar } from './components/layout/FloatingSearchBar'; // <-- NEW IMPORT
 import { Settings2, Activity, Download } from 'lucide-react'; 
 
 function App() {
-  // --- 2. ADD faultMode TO DESTRUCTURED STORE VARIABLES ---
-  const { appState, setAppState, faultMode } = useStore();
+  // Cleaned up unused 'faultMode' here
+  const { appState, setAppState } = useStore();
   
-  // State to control the right panel tabs
   const [activeTab, setActiveTab] = useState<'inspector' | 'accuracy' | 'export'>('inspector');
 
   return (
@@ -35,13 +33,14 @@ function App() {
           <motion.div key="dashboard" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex w-full h-full">
             <Sidebar />
             
-            {/* TIGHT IDE-STYLE WORKSPACE */}
             <main className="flex-1 flex p-2 gap-2 overflow-hidden bg-dark-950 relative">
               
-              
-
               {/* LEFT: Massive Interactive Canvas (70%) */}
               <div className="flex-[7] min-w-0 bg-[#050505] rounded-lg border border-white/10 overflow-hidden relative shadow-2xl flex flex-col">
+                  
+                  {/* --- THE FLOATING SEARCH BAR GOES HERE --- */}
+                  <FloatingSearchBar />
+
                   <div className="absolute top-0 left-0 w-full p-3 z-10 bg-gradient-to-b from-black/80 to-transparent pointer-events-none flex justify-between">
                     <h2 className="font-semibold text-[10px] tracking-[0.2em] text-[#00f0ff] uppercase font-mono">Schematic Canvas</h2>
                     <span className="text-[10px] text-gray-500 font-mono tracking-widest">SCROLL: ZOOM | DRAG: PAN</span>
@@ -96,7 +95,6 @@ function App() {
                           )}
                       </AnimatePresence>
                   </div>
-
               </div>
             </main>
           </motion.div>

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { mockHarnessData } from '../mockData'; // Fallback data
 import type { HarnessData } from '../mockData';
 
-// New interface for the AI Predictions
+// Interface for the AI Predictions
 export interface Prediction {
   id: string;
   risk_percentage: number;
@@ -28,10 +28,21 @@ interface AppState {
   faultMode: boolean;
   toggleFaultMode: () => void;
 
-  // --- NEW AI PREDICTION STATE ---
+  // --- AI PREDICTION STATE ---
   aiPredictions: Prediction[];
   isPredicting: boolean;
   analyzeTopology: () => Promise<void>;
+
+  // --- NATURAL LANGUAGE QUERY STATE ---
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  highlightedNodes: string[];
+  clearHighlights: () => void;
+  executeNaturalQuery: (query: string) => Promise<void>;
+  
+  // --- ADDED MISSING TYPES TO CLEAR TS ERRORS ---
+  searchResponse: string | null;
+  highlightedPath: string[];
 }
 
 export const useStore = create<AppState>((set, get) => ({
@@ -66,14 +77,12 @@ export const useStore = create<AppState>((set, get) => ({
   faultMode: false,
   toggleFaultMode: () => set((state) => ({ faultMode: !state.faultMode, compareMode: false })),
 
-  // --- NEW AI PREDICTION IMPLEMENTATION ---
+  // --- AI PREDICTION IMPLEMENTATION ---
   aiPredictions: [],
   isPredicting: false,
   
   analyzeTopology: async () => {
     const { data } = get(); 
-    
-    // Safety check: ensure we have data to send
     if (!data || (!data.connectors && !data.nodes)) return;
 
     set({ isPredicting: true, aiPredictions: [] });
@@ -92,6 +101,51 @@ export const useStore = create<AppState>((set, get) => ({
     } catch (error) {
       console.error("AI Prediction failed:", error);
       set({ isPredicting: false });
+    }
+  },
+
+  // --- INITIALIZE MISSING STATE VARIABLES ---
+  searchResponse: null,
+  highlightedPath: [],
+
+  // --- NATURAL LANGUAGE QUERY IMPLEMENTATION ---
+  searchQuery: '',
+  setSearchQuery: (query) => set({ searchQuery: query }),
+  highlightedNodes: [],
+  
+  // Ensure we clear out the text response and path when clearing highlights
+  clearHighlights: () => set({ 
+    highlightedNodes: [], 
+    searchQuery: '', 
+    searchResponse: null,
+    highlightedPath: [] 
+  }),
+
+  executeNaturalQuery: async (query) => {
+    const { data } = get();
+    if (!data || !query.trim()) return;
+
+    set({ searchQuery: query }); 
+    
+    try {
+      const response = await fetch('http://127.0.0.1:8000/api/query-nodes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, netlist: data })
+      });
+      
+      if (!response.ok) throw new Error('Query failed');
+      
+      const result = await response.json();
+      
+      // Update state with both the glowing nodes AND the text readout
+      set({ 
+        highlightedNodes: result.target_ids || [],
+        searchResponse: result.message || null
+      });
+      
+    } catch (error) {
+      console.error("Natural query failed:", error);
     }
   }
 }));

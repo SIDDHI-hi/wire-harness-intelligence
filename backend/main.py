@@ -1,5 +1,6 @@
 from fastapi import FastAPI, File, UploadFile, Request
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 from google import genai
 from google.genai import types
 import cv2
@@ -9,9 +10,9 @@ import os
 import json
 import re
 from dotenv import load_dotenv
-import fitz  # PyMuPDF for handling PDFs
+import fitz
 
-# 1. SETUP - Using the new official google-genai SDK
+# 1. SETUP
 load_dotenv()
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
@@ -24,19 +25,15 @@ def extract_json_from_text(text):
         return match.group(0)
     raise ValueError("No JSON found in AI response")
 
-# --- STAGE 0: FORMAT NORMALIZER ---
 def convert_to_png(raw_bytes, filename):
     ext = filename.lower().split('.')[-1]
     if ext == 'pdf':
-        print("Normalizing PDF to PNG...")
         doc = fitz.open(stream=raw_bytes, filetype="pdf")
         matrix = fitz.Matrix(2.0, 2.0) 
         pix = doc[0].get_pixmap(matrix=matrix)
         return pix.tobytes("png")
-    # If it's already a PNG or JPG, just return it
     return raw_bytes
 
-# --- STAGE 1: THE CAR WASH ---
 def preprocess_image_for_ai(image_bytes):
     nparr = np.frombuffer(image_bytes, np.uint8)
     img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
@@ -45,7 +42,7 @@ def preprocess_image_for_ai(image_bytes):
     thresh = cv2.adaptiveThreshold(blurred, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 11, 2)
     return Image.fromarray(thresh)
 
-# --- ENDPOINT 1: EXTRACT NETLIST FROM IMAGE ---
+# --- ENDPOINT 1: EXTRACTION ---
 @app.post("/api/extract")
 async def extract_netlist(file: UploadFile = File(...)):
     try:
@@ -60,70 +57,88 @@ async def extract_netlist(file: UploadFile = File(...)):
         }
         """
 
-        print("Running Extraction...")
         prompt = f"""
         You are an expert electrical engineer. Analyze this circuit diagram.
         Extract a draft netlist of components and wires. Give every connection a confidence score (0-100).
         You MUST return ONLY valid JSON matching this schema: {json_schema}
         """
         
-        # New SDK syntax
         response = client.models.generate_content(
             model='gemini-2.5-flash',
             contents=[clean_image, prompt],
             config=types.GenerateContentConfig(response_mime_type="application/json")
         )
-        
         return json.loads(response.text)
-
     except Exception as e:
-        print(f"Error: {e}")
-        return {"error": f"Failed to process file: {str(e)}"}
+        return {"error": str(e)}
 
-# --- ENDPOINT 2: AI FAULT PREDICTION ---
+# --- ENDPOINT 2: FAULT PREDICTION ---
 @app.post("/api/predict-faults")
 async def predict_faults(request: Request):
     try:
-        # Get the netlist data sent from Zustand
         data = await request.json()
         topology_str = json.dumps(data, indent=2)
 
         prompt = f"""
-        You are an expert Automotive Reliability Engineer. Analyze the following wire harness topology (nodes and edges).
-        Identify potential architectural risks such as:
-        - Single points of failure
-        - Nodes with too many connections (bottlenecks/overheating risk)
-        - Lack of grounding redundancy
-
-        Topology:
-        {topology_str}
+        You are an expert Automotive Reliability Engineer. Analyze the following wire harness topology.
+        Identify architectural risks (Single points of failure, bottlenecks, grounding issues).
+        Topology: {topology_str}
 
         Return exactly this JSON format:
         {{
           "predictions": [
             {{
-              "id": "String (The Node ID from the topology)",
+              "id": "String (Node ID)",
               "risk_percentage": integer (0 to 100),
-              "reason": "String (Short, highly technical reason)",
+              "reason": "String (Short technical reason)",
               "severity": "high" | "medium" | "low"
             }}
           ]
         }}
         """
 
-        print("Running AI Fault Prediction...")
         response = client.models.generate_content(
             model='gemini-2.5-flash',
             contents=prompt,
             config=types.GenerateContentConfig(response_mime_type="application/json")
         )
-        
         return json.loads(response.text)
-        
     except Exception as e:
-        print(f"Prediction Error: {e}")
         return {"error": str(e)}
+
+# --- ENDPOINT 3: NATURAL LANGUAGE QUERY ---
+class QueryData(BaseModel):
+    query: str
+    netlist: dict
+
+@app.post("/api/query-nodes")
+async def process_natural_query(data: QueryData):
+    try:
+        topology_str = json.dumps(data.netlist, indent=2)
+
+        prompt = f"""
+        You are an AI assistant for a wire harness diagram. 
+        The user asked: "{data.query}"
+        
+        Find all Node IDs matching the query based on this topology:
+        {topology_str}
+
+        Return exactly this JSON format:
+        {{
+          "message": "String (A dense, highly technical explanation answering the query. It MUST be exactly one paragraph and strictly a MAXIMUM of 3 to 4 lines long. Do not exceed this length. Explain the components' roles within the wire harness.)",
+          "target_ids": ["ID_1", "ID_2"]
+        }}
+        """
+
+        response = client.models.generate_content(
+            model='gemini-2.5-flash',
+            contents=prompt,
+            config=types.GenerateContentConfig(response_mime_type="application/json")
+        )
+        return json.loads(response.text)
+    except Exception as e:
+        return {"error": str(e), "target_ids": []}
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8000) 
