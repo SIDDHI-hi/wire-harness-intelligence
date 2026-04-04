@@ -17,7 +17,7 @@ const COLORS = {
 };
 
 export const Viewer2D: React.FC = () => {
-  const { data, compareMode, faultMode, pulsingIds, detectionResults, uploadedImageUrl } = useStore();
+  const { data, compareMode, faultMode, pulsingIds, detectionResults } = useStore();
   const [showAI, setShowAI] = useState(false);
 
   const getColor = (id: string, type: 'connector' | 'wire') => {
@@ -70,10 +70,7 @@ export const Viewer2D: React.FC = () => {
 
   return (
     <div ref={containerRef} className="w-full h-full relative bg-[#0a0a0a] overflow-hidden flex items-center justify-center">
-      {uploadedImageUrl && (
-        <img src={uploadedImageUrl} alt="Uploaded schematic" className="absolute inset-0 w-full h-full object-contain opacity-30" />
-      )}
-      {dimensions.width > 0 && dimensions.height > 0 && (
+      {(!showAI) && dimensions.width > 0 && dimensions.height > 0 && (
         <Stage width={dimensions.width} height={dimensions.height} className="absolute inset-0">
           {/* Centering the 800x600 mocked schematic content */}
           <Layer x={dimensions.width / 2 - 400} y={dimensions.height / 2 - 300}>
@@ -149,52 +146,79 @@ export const Viewer2D: React.FC = () => {
         {showAI ? "📐 Show Raw Schematic" : "🔍 Show AI Detection"}
       </button>
 
-      {showAI && dimensions.width > 0 && dimensions.height > 0 && (
-        <div 
-          className="absolute pointer-events-none z-10" 
-          style={{
-            width: 800,
-            height: 600,
-            left: dimensions.width / 2 - 400,
-            top: dimensions.height / 2 - 300,
-          }}
-        >
-          {(detectionResults && detectionResults.length > 0 ? detectionResults : mockDetectionResults).map(comp => {
-            const isConnector = comp.type === 'connector';
-            const isSplice = comp.type === 'splice';
-            const isWire = comp.type === 'wire';
+      {showAI && dimensions.width > 0 && dimensions.height > 0 && (() => {
+        const activeResults = detectionResults && detectionResults.length > 0 ? detectionResults : mockDetectionResults;
+        
+        return (
+          <div 
+            className="absolute z-10" 
+            style={{
+              width: 800,
+              height: 600,
+              left: dimensions.width / 2 - 400,
+              top: dimensions.height / 2 - 300,
+            }}
+          >
+            <svg className="absolute inset-0 pointer-events-none" width="800" height="600">
+              {activeResults.map((comp, idx) => {
+                if (comp.type === 'wire') {
+                  const nextNode = activeResults.slice(idx + 1).find(c => c.type === 'connector' || c.type === 'splice') || activeResults.find(c => c.type === 'connector' || c.type === 'splice');
+                  if (!nextNode) return null;
+                  
+                  return (
+                    <line 
+                      key={`line-${comp.id}`}
+                      x1={comp.bbox.x / 1.5} 
+                      y1={comp.bbox.y / 1.2} 
+                      x2={nextNode.bbox.x / 1.5} 
+                      y2={nextNode.bbox.y / 1.2} 
+                      stroke="#10b981" 
+                      strokeWidth={2} 
+                      opacity={0.8}
+                    />
+                  );
+                }
+                return null;
+              })}
+            </svg>
 
-            return (
-              <div 
-                key={comp.id}
-                className={`absolute ${
-                  isConnector ? 'border-2 border-neon-amber glow-amber rounded-sm' : ''
-                } ${
-                  isSplice ? 'border-2 border-orange-400 rounded-full' : ''
-                } ${
-                  isWire ? 'border border-neon-green glow-green rounded-sm opacity-70' : ''
-                }`}
-                style={{
-                  left: comp.bbox.x,
-                  top: comp.bbox.y,
-                  width: comp.bbox.w,
-                  height: comp.bbox.h
-                }}
-              >
-                <div className={`absolute -top-4 left-0 font-mono text-[10px] whitespace-nowrap px-1 ${
-                  isConnector ? 'bg-neon-amber/20 text-neon-amber' : ''
-                } ${
-                  isSplice ? 'bg-orange-400/20 text-orange-400' : ''
-                } ${
-                  isWire ? 'bg-neon-green/20 text-neon-green' : ''
-                }`}>
-                  {comp.id} {Math.round(comp.confidence * 100)}%
+            {activeResults.map(comp => {
+              const isConnector = comp.type === 'connector';
+              const isSplice = comp.type === 'splice';
+              const isWire = comp.type === 'wire';
+
+              const left = comp.bbox.x / 1.5;
+              const top = comp.bbox.y / 1.2;
+
+              if (isWire) {
+                return (
+                  <div key={comp.id} className="absolute text-[10px] font-mono text-neon-green bg-dark-900/80 px-1 rounded pointer-events-none" style={{ left, top, transform: 'translate(-50%, -150%)' }}>
+                    {comp.id} — {comp.label}
+                  </div>
+                );
+              }
+
+              return (
+                <div 
+                  key={comp.id}
+                  className={`absolute bg-dark-900 flex items-center justify-center font-mono text-xs whitespace-nowrap shadow-lg ${
+                    isConnector ? 'border border-neon-amber text-neon-amber rounded px-3 py-1.5' : ''
+                  } ${
+                    isSplice ? 'border border-orange-400 text-orange-400 rounded-full w-10 h-10 text-center text-[10px] p-0' : ''
+                  }`}
+                  style={{
+                    left,
+                    top,
+                    transform: 'translate(-50%, -50%)'
+                  }}
+                >
+                  {isSplice ? comp.id : `${comp.id} — ${comp.label}`}
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {showAI && (
         <div className="absolute bottom-0 left-0 w-full bg-dark-900/80 text-gray-400 font-mono text-xs text-center py-1 z-20">
