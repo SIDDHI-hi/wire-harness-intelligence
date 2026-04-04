@@ -7,10 +7,25 @@ import { NLQueryPanel } from './components/panels/NLQueryPanel';
 import { FaultHeatMapPanel } from './components/panels/FaultHeatMapPanel';
 import { SplashScreen } from './components/layout/SplashScreen';
 import { UploadZone } from './components/layout/UploadZone';
+import { UploadPanel } from './components/panels/UploadPanel';
 import { useStore } from './store/useStore';
 
 function App() {
   const { compareMode, faultMode, appState, setAppState } = useStore();
+  
+  if (window.location.pathname === '/demo') {
+    return (
+      <div className="flex h-screen w-full bg-dark-900 text-gray-200 items-center justify-center p-4 selection:bg-neon-amber/30 selection:text-neon-amber font-sans">
+        <UploadPanel onAnalyze={async (file) => {
+          console.log("Analyzing", file);
+          // Temporary mock delay for demo purposes
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          alert(`Analysis completed for ${file.name}!`);
+          window.location.href = '/'; 
+        }} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen w-full bg-dark-900 text-gray-200 overflow-hidden relative font-sans selection:bg-neon-amber/30 selection:text-neon-amber">
