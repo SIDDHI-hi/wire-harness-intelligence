@@ -3,12 +3,11 @@ import { Sidebar } from './components/layout/Sidebar';
 import { Viewer2D } from './components/viewers/Viewer2D';
 import { Twin3D } from './components/viewers/Twin3D';
 import { DiffEnginePanel } from './components/panels/DiffEnginePanel';
-import { NLQueryPanel } from './components/panels/NLQueryPanel';
 import { FaultHeatMapPanel } from './components/panels/FaultHeatMapPanel';
 import { SplashScreen } from './components/layout/SplashScreen';
 import { UploadZone } from './components/layout/UploadZone';
 import { PipelineProgress } from './components/panels/PipelineProgress';
-import NetlistPanel from './components/panels/NetlistPanel';
+import InspectorPanel from './components/panels/InspectorPanel';
 import { useStore } from './store/useStore';
 
 function App() {
@@ -58,14 +57,9 @@ function App() {
             transition={{ duration: 0.8 }}
             className="flex w-full h-full"
           >
-            <div className="bg-dark-800 border border-neon-amber/20 text-neon-amber font-mono text-xs px-3 py-1 rounded-lg fixed top-3 right-3 z-50 shadow-lg shadow-black/50 pointer-events-none">
-              ⚡ AI Results — Mock Mode
-            </div>
-            
             <Sidebar />
-            
-            <main className="flex-1 flex flex-col p-4 gap-4 overflow-hidden relative bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-dark-800/40 via-dark-900 to-dark-900">
-              <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 overflow-hidden">
+            <div className="flex-1 flex w-full h-full gap-4 p-4 overflow-hidden relative bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-dark-800/40 via-dark-900 to-dark-900">
+              <div className="flex-1 h-full">
                 <motion.div 
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
@@ -79,34 +73,44 @@ function App() {
                     <Viewer2D />
                   </div>
                 </motion.div>
-
-                <motion.div 
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.5, delay: 0.3 }}
-                  className="glass-panel rounded-2xl overflow-hidden relative flex flex-col h-full ring-1 ring-white/5 shadow-2xl"
-                >
-                  <div className="absolute top-0 left-0 w-full p-4 z-10 bg-gradient-to-b from-dark-900/90 to-transparent pointer-events-none flex justify-between">
-                    <h2 className="font-semibold text-xs tracking-[0.2em] text-neon-green uppercase font-mono">3D Digital Twin</h2>
-                  </div>
-                  <div className="flex-1 relative w-full h-full">
-                    <Twin3D />
-                  </div>
-                </motion.div>
+              </div>
+              
+              <div className="flex-1 flex flex-col gap-4 h-full">
+                <div className="flex-[3]">
+                  <motion.div 
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.5, delay: 0.3 }}
+                    className="glass-panel rounded-2xl overflow-hidden relative flex flex-col h-full ring-1 ring-white/5 shadow-2xl"
+                  >
+                    <div className="absolute top-0 left-0 w-full p-4 z-10 bg-gradient-to-b from-dark-900/90 to-transparent pointer-events-none flex justify-between">
+                      <h2 className="font-semibold text-xs tracking-[0.2em] text-neon-green uppercase font-mono">3D Digital Twin</h2>
+                    </div>
+                    <div className="flex-1 relative w-full h-full">
+                      <Twin3D />
+                    </div>
+                  </motion.div>
+                </div>
+                
+                <div className="flex-[2] overflow-hidden">
+                  <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.4 }}
+                    className="h-full"
+                  >
+                    <InspectorPanel />
+                  </motion.div>
+                </div>
               </div>
 
-              <div className="z-20">
+              <div className="fixed inset-0 pointer-events-none z-20">
                 <AnimatePresence>
                   {compareMode && <DiffEnginePanel key="diff" />}
                   {faultMode && <FaultHeatMapPanel key="fault" />}
                 </AnimatePresence>
               </div>
-
-              <NLQueryPanel />
-              <div className="h-48 overflow-hidden">
-                <NetlistPanel />
-              </div>
-            </main>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

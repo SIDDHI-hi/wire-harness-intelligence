@@ -19,9 +19,11 @@ interface AppState {
   uploadedFile: File | null;
   uploadedImageUrl: string | null;
   detectionResults: DetectedComponent[];
+  selectedComponentId: string | null;
   setUploadedFile: (file: File | null) => void;
   setUploadedImageUrl: (url: string | null) => void;
   setDetectionResults: (results: DetectedComponent[]) => void;
+  setSelectedComponentId: (id: string | null) => void;
 }
 
 export const useStore = create<AppState>((set) => ({
@@ -47,7 +49,9 @@ export const useStore = create<AppState>((set) => ({
   uploadedFile: null,
   uploadedImageUrl: null,
   detectionResults: [],
+  selectedComponentId: null,
   setUploadedFile: (file) => set({ uploadedFile: file }),
   setUploadedImageUrl: (url) => set({ uploadedImageUrl: url }),
   setDetectionResults: (results) => set({ detectionResults: results }),
+  setSelectedComponentId: (id) => set({ selectedComponentId: id }),
 }));

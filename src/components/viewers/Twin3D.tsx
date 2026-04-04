@@ -21,11 +21,13 @@ const SCALE = 0.05; // Scale down 2D coordinates to 3D space
 
 import type { Connector } from '../../mockData';
 
-const Connector3D = ({ item, color, isPulsing }: { item: Connector, color: string, isPulsing: boolean }) => {
+const Connector3D = ({ item, color, isPulsing, isSelected, onClick }: { item: Connector, color: string, isPulsing: boolean, isSelected?: boolean, onClick?: () => void }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   
   useFrame((state) => {
-    if (isPulsing && meshRef.current) {
+    if (isSelected && meshRef.current) {
+      meshRef.current.scale.setScalar(1.2);
+    } else if (isPulsing && meshRef.current) {
       meshRef.current.scale.setScalar(1 + Math.sin(state.clock.elapsedTime * 5) * 0.1);
     } else if (meshRef.current) {
       meshRef.current.scale.setScalar(1);
@@ -33,9 +35,9 @@ const Connector3D = ({ item, color, isPulsing }: { item: Connector, color: strin
   });
 
   return (
-    <group position={[item.x * SCALE - 20, -(item.y * SCALE - 10), 0]}>
+    <group position={[item.x * SCALE - 20, -(item.y * SCALE - 10), 0]} onClick={(e) => { e.stopPropagation(); onClick?.(); }}>
       <Box ref={meshRef} args={[item.width * SCALE, item.height * SCALE, 2]}>
-        <meshStandardMaterial color={color} emissive={isPulsing ? color : '#000000'} emissiveIntensity={isPulsing ? 1 : 0} />
+        <meshStandardMaterial color={isSelected ? '#ffffff' : color} emissive={isPulsing || isSelected ? (isSelected ? '#ffffff' : color) : '#000000'} emissiveIntensity={isPulsing || isSelected ? 1 : 0} />
       </Box>
       <Text position={[0, item.height * SCALE / 2 + 0.5, 0]} fontSize={0.8} color="white">
         {item.label}
@@ -66,7 +68,7 @@ const Wire3D = ({ source, target, color, isPulsing }: { source: Connector, targe
 };
 
 export const Twin3D: React.FC = () => {
-  const { data, compareMode, faultMode, pulsingIds, detectionResults } = useStore();
+  const { data, compareMode, faultMode, pulsingIds, detectionResults, selectedComponentId, setSelectedComponentId } = useStore();
 
   const getColor = (id: string, type: 'connector' | 'wire') => {
     if (pulsingIds.includes(id)) return COLORS.pulse;
@@ -148,6 +150,8 @@ export const Twin3D: React.FC = () => {
             item={c.item} 
             color={c.color}
             isPulsing={c.isPulsing}
+            isSelected={selectedComponentId === c.item.id}
+            onClick={() => setSelectedComponentId(c.item.id)}
           />
         ))}
         

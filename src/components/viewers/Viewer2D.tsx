@@ -17,7 +17,7 @@ const COLORS = {
 };
 
 export const Viewer2D: React.FC = () => {
-  const { data, compareMode, faultMode, pulsingIds, detectionResults } = useStore();
+  const { data, compareMode, faultMode, pulsingIds, detectionResults, selectedComponentId, setSelectedComponentId } = useStore();
   const [showAI, setShowAI] = useState(false);
 
   const getColor = (id: string, type: 'connector' | 'wire') => {
@@ -190,6 +190,8 @@ export const Viewer2D: React.FC = () => {
               const left = comp.bbox.x / 1.5;
               const top = comp.bbox.y / 1.2;
 
+              const isSelected = selectedComponentId === comp.id;
+
               if (isWire) {
                 return (
                   <div key={comp.id} className="absolute text-[10px] font-mono text-neon-green bg-dark-900/80 px-1 rounded pointer-events-none" style={{ left, top, transform: 'translate(-50%, -150%)' }}>
@@ -201,10 +203,13 @@ export const Viewer2D: React.FC = () => {
               return (
                 <div 
                   key={comp.id}
-                  className={`absolute bg-dark-900 flex items-center justify-center font-mono text-xs whitespace-nowrap shadow-lg ${
+                  onClick={() => setSelectedComponentId(comp.id)}
+                  className={`absolute cursor-pointer bg-dark-900 flex items-center justify-center font-mono text-xs whitespace-nowrap shadow-lg transition-all ${
                     isConnector ? 'border border-neon-amber text-neon-amber rounded px-3 py-1.5' : ''
                   } ${
                     isSplice ? 'border border-orange-400 text-orange-400 rounded-full w-10 h-10 text-center text-[10px] p-0' : ''
+                  } ${
+                    isSelected ? 'ring-2 ring-white shadow-[0_0_15px_rgba(255,255,255,0.5)] z-20 scale-110' : 'hover:scale-105'
                   }`}
                   style={{
                     left,

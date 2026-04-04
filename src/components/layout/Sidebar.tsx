@@ -37,39 +37,6 @@ export const Sidebar: React.FC = () => {
             <span className="hidden lg:block font-medium">Fault Heat Map</span>
           </button>
         </nav>
-
-        <div className="mt-8 mb-4 glass-panel p-4 rounded-xl border border-white/5 bg-dark-800/80 hidden lg:block">
-          <h2 className="font-mono text-[10px] text-neon-amber tracking-widest font-semibold uppercase mb-4 text-center">WHY HYBRID WINS</h2>
-          <div className="flex flex-col gap-3">
-            <div>
-              <div className="flex justify-between text-[10px] font-mono text-gray-400 mb-1">
-                <span>Pure OpenCV</span>
-                <span>40% on noisy scans</span>
-              </div>
-              <div className="w-full bg-dark-900 rounded-full h-1.5 overflow-hidden ring-1 ring-white/5">
-                <div className="bg-gray-600 h-full rounded-full" style={{ width: '40%' }}></div>
-              </div>
-            </div>
-            <div>
-              <div className="flex justify-between text-[10px] font-mono text-gray-400 mb-1">
-                <span>Pure VLM</span>
-                <span>85% inconsistent</span>
-              </div>
-              <div className="w-full bg-dark-900 rounded-full h-1.5 overflow-hidden ring-1 ring-white/5">
-                <div className="bg-gray-500 h-full rounded-full" style={{ width: '85%' }}></div>
-              </div>
-            </div>
-            <div>
-              <div className="flex justify-between text-[10px] font-mono text-neon-green mb-1">
-                <span>Our Hybrid</span>
-                <span className="font-bold glow-green">94% ✓</span>
-              </div>
-              <div className="w-full bg-dark-900 rounded-full h-1.5 overflow-hidden ring-1 ring-neon-green/30">
-                <div className="bg-neon-green glow-green h-full rounded-full shadow-[0_0_8px_rgba(16,185,129,0.5)]" style={{ width: '94%' }}></div>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
 
       <div className="flex flex-col gap-4 p-3">
