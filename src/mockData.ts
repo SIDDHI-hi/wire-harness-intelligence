@@ -1,4 +1,4 @@
-import { HarnessData } from './types/index';
+
 
 export interface Wire {
   id: string;
