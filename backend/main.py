@@ -1,46 +1,49 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from anthropic import Anthropic
-import base64
+import google.generativeai as genai
+import PIL.Image
+import io
 import json
 import os
 from dotenv import load_dotenv
 
-# 1. Load Environment Variables
+# 1. Load Environment Variables & Configure Gemini
 load_dotenv()
-api_key = os.getenv("ANTHROPIC_API_KEY")
+api_key = os.getenv("GEMINI_API_KEY")
 if not api_key:
-    print("WARNING: ANTHROPIC_API_KEY not found in .env file!")
+    print("WARNING: GEMINI_API_KEY not found in .env file!")
 
-client = Anthropic(api_key=api_key)
+genai.configure(api_key=api_key)
+
+# We use Gemini 1.5 Flash for lightning-fast vision and JSON extraction
+# Upgraded to Gemini 2.5 Flash for next-gen vision parsing
+model = genai.GenerativeModel('gemini-2.5-flash')
 
 # 2. Initialize FastAPI App
-app = FastAPI(title="AETHER Backend API")
+app = FastAPI(title="AETHER Neural Engine - Gemini Edition")
 
-# 3. Configure CORS (Crucial for connecting to your React frontend)
+# 3. Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"], # Vite's default port
+    allow_origins=["http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# 4. Basic Health Check Route
 @app.get("/")
 def read_root():
-    return {"status": "AETHER Neural Engine Online"}
+    return {"status": "AETHER Neural Engine (Gemini) Online"}
 
-# 5. The Core Image-to-Netlist Route
+# 4. The Core Image-to-Netlist Route
 @app.post("/upload-legacy-image")
 async def extract_netlist_from_image(file: UploadFile = File(...)):
     try:
-        # Read and encode the image
+        # Read the image and convert it for Gemini using Pillow
         image_bytes = await file.read()
-        base64_image = base64.b64encode(image_bytes).decode("utf-8")
-        media_type = file.content_type
+        image = PIL.Image.open(io.BytesIO(image_bytes))
         
-        if media_type not in ["image/jpeg", "image/png"]:
+        if file.content_type not in ["image/jpeg", "image/png"]:
              raise HTTPException(status_code=400, detail="Only JPEG or PNG images are supported.")
 
         # The VLM Prompt
@@ -48,41 +51,34 @@ async def extract_netlist_from_image(file: UploadFile = File(...)):
         You are an expert electrical engineering AI. Analyze this legacy 2D wiring diagram.
         Extract a 'draft netlist' of major components and their connections. 
         
-        You MUST output your response as a STRICT JSON object matching this schema:
+        Because the image is complex, do your best to trace the major connections (e.g., Battery, Starter Motor, Generator, Ignition Switch).
+        CRITICAL INSTRUCTION: For every connection you find, assign a "confidence" score from 0 to 100 based on how clearly you can trace the line in the image. If lines cross messily, give a lower score.
+        
+        You MUST output your response matching this exact schema:
         {
           "nodes": [
-            { "id": "BATTERY_1", "type": "Power", "label": "Battery" }
+            { "id": "BATTERY_1", "type": "Power", "label": "Battery" },
+            { "id": "STARTER_MOTOR_1", "type": "Component", "label": "Starter Motor" }
           ],
           "connections": [
             { "source": "BATTERY_1", "target": "STARTER_MOTOR_1", "wire_color": "Red" }
           ]
         }
-        Return ONLY the JSON. Do not include markdown formatting like ```json.
         """
 
-        # Call Claude 3.5 Sonnet
-        response = client.messages.create(
-            model="claude-3-5-sonnet-20241022",
-            max_tokens=2048,
-            temperature=0.0,
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": base64_image}},
-                        {"type": "text", "text": prompt_text}
-                    ]
-                }
-            ]
+        # Call Gemini API and force strict JSON output
+        response = model.generate_content(
+            [prompt_text, image],
+            generation_config={"response_mime_type": "application/json"}
         )
 
-        raw_ai_text = response.content[0].text.strip()
-        netlist_json = json.loads(raw_ai_text)
+        # Parse the JSON
+        netlist_json = json.loads(response.text)
 
         return {"status": "success", "data": netlist_json}
 
     except json.JSONDecodeError:
-        raise HTTPException(status_code=500, detail="AI failed to return valid JSON.")
+        raise HTTPException(status_code=500, detail="Gemini failed to return valid JSON.")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
