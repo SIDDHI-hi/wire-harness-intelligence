@@ -36,7 +36,7 @@ export const UploadZone = () => {
 
       // 4. Update Global Store and Redirect
       setData(resultData);
-      setAppState('dashboard');
+      setAppState('analyzing');
 
     } catch (err) {
       console.error("Backend error:", err);

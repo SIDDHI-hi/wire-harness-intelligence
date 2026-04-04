@@ -7,6 +7,7 @@ import { NLQueryPanel } from './components/panels/NLQueryPanel';
 import { FaultHeatMapPanel } from './components/panels/FaultHeatMapPanel';
 import { SplashScreen } from './components/layout/SplashScreen';
 import { UploadZone } from './components/layout/UploadZone';
+import { PipelineProgress } from './components/panels/PipelineProgress';
 import { useStore } from './store/useStore';
 
 function App() {
@@ -32,6 +33,19 @@ function App() {
             <main className="flex-1 flex p-4 overflow-hidden">
               <UploadZone />
             </main>
+          </motion.div>
+        )}
+
+        {appState === 'analyzing' && (
+          <motion.div 
+            key="analyzing"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={{ duration: 0.8 }}
+            className="flex w-full h-full"
+          >
+            <PipelineProgress isRunning={true} onComplete={() => setAppState('dashboard')} />
           </motion.div>
         )}
 

@@ -6,8 +6,8 @@ interface AppState {
   selectedFile: File | null;
   previewUrl: string | null;
   setSelectedFile: (file: File | null, url: string | null) => void;
-  appState: 'splash' | 'upload' | 'dashboard';
-  setAppState: (state: 'splash' | 'upload' | 'dashboard') => void;
+  appState: 'splash' | 'upload' | 'analyzing' | 'dashboard';
+  setAppState: (state: 'splash' | 'upload' | 'analyzing' | 'dashboard') => void;
   data: HarnessData;
   setData: (newData: HarnessData) => void; 
   compareMode: boolean;
