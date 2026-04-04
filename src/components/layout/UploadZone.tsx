@@ -4,7 +4,7 @@ import { Upload, FileDown, AlertCircle } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 
 export const UploadZone = () => {
-  const { setAppState, setData, setUploadedFile, setUploadedImageUrl } = useStore();
+  const { setAppState, setUploadedFile, setUploadedImageUrl } = useStore();
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,29 +20,14 @@ export const UploadZone = () => {
       const formData = new FormData();
       formData.append("file", file);
 
-      // 2. POST to FastAPI Upload Endpoint
-      const uploadRes = await fetch("http://localhost:8000/upload", {
-        method: "POST",
-        body: formData,
-      });
-      
-      if (!uploadRes.ok) throw new Error("Upload failed");
-      const { job_id } = await uploadRes.json();
-
-      // 3. GET Results from FastAPI (Your hardcoded JSON)
-      const resultsRes = await fetch(`http://localhost:8000/results/${job_id}`);
-      if (!resultsRes.ok) throw new Error("Could not retrieve analysis");
-      const resultData = await resultsRes.json();
-
-      // 4. Update Global Store and Redirect
+      // Store file in global state and transition to pipeline
       setUploadedFile(file);
       setUploadedImageUrl(URL.createObjectURL(file));
-      setData(resultData);
       setAppState('analyzing');
 
     } catch (err) {
-      console.error("Backend error:", err);
-      setError("NEURAL LINK FAILURE: Ensure Python backend is running on port 8000");
+      console.error("Upload error:", err);
+      setError("UPLOAD FAILURE: Could not process the selected file");
     } finally {
       setIsProcessing(false);
     }
