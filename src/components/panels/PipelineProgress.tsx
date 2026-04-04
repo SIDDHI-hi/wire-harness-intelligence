@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Clock, CheckCircle, Loader2 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { mockDetectionResults } from '../../mockData';
+import { analyzeDiagram } from '../../api/analyzeApi';
 
 interface Stage {
   id: number;
@@ -21,7 +22,7 @@ export const PipelineProgress: React.FC<{ isRunning: boolean; onComplete: () => 
   const [currentStageIndex, setCurrentStageIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [completed, setCompleted] = useState(false);
-  const { setDetectionResults } = useStore();
+  const { setDetectionResults, setApiNetlist, setIsDemoMode, uploadedFile } = useStore();
   const hasCalledComplete = useRef(false);
 
   useEffect(() => {
@@ -42,14 +43,36 @@ export const PipelineProgress: React.FC<{ isRunning: boolean; onComplete: () => 
       if (index >= STAGES.length) {
         clearInterval(intervalId);
         setProgress(100);
-        setDetectionResults(mockDetectionResults);
-        timeoutId = setTimeout(() => {
-          if (!hasCalledComplete.current) {
-            hasCalledComplete.current = true;
-            setCompleted(true);
-            onComplete();
+        
+        // Call backend API
+        const doAnalysis = async () => {
+          if (uploadedFile) {
+            try {
+              const result = await analyzeDiagram(uploadedFile);
+              setDetectionResults(result.components);
+              setApiNetlist(result.netlist);
+              // If we got mock data back (fallback), it's demo mode
+              const isDemo = result.components === mockDetectionResults;
+              setIsDemoMode(isDemo);
+            } catch {
+              setDetectionResults(mockDetectionResults);
+              setIsDemoMode(true);
+            }
+          } else {
+            setDetectionResults(mockDetectionResults);
+            setIsDemoMode(true);
           }
-        }, 500);
+          
+          timeoutId = setTimeout(() => {
+            if (!hasCalledComplete.current) {
+              hasCalledComplete.current = true;
+              setCompleted(true);
+              onComplete();
+            }
+          }, 500);
+        };
+        
+        doAnalysis();
         return;
       }
       

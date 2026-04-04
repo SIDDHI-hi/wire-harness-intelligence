@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { mockHarnessData } from '../mockData'; // Fallback data
 import type { HarnessData, DetectedComponent } from '../mockData';
+import type { AnalysisResult } from '../api/analyzeApi';
 
 interface AppState {
   selectedFile: File | null;
@@ -24,6 +25,10 @@ interface AppState {
   setUploadedImageUrl: (url: string | null) => void;
   setDetectionResults: (results: DetectedComponent[]) => void;
   setSelectedComponentId: (id: string | null) => void;
+  apiNetlist: AnalysisResult['netlist'];
+  isDemoMode: boolean;
+  setApiNetlist: (netlist: AnalysisResult['netlist']) => void;
+  setIsDemoMode: (val: boolean) => void;
 }
 
 export const useStore = create<AppState>((set) => ({
@@ -54,4 +59,8 @@ export const useStore = create<AppState>((set) => ({
   setUploadedImageUrl: (url) => set({ uploadedImageUrl: url }),
   setDetectionResults: (results) => set({ detectionResults: results }),
   setSelectedComponentId: (id) => set({ selectedComponentId: id }),
+  apiNetlist: [],
+  isDemoMode: false,
+  setApiNetlist: (netlist) => set({ apiNetlist: netlist }),
+  setIsDemoMode: (val) => set({ isDemoMode: val }),
 }));

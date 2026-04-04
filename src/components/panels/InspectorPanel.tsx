@@ -6,7 +6,7 @@ import { Download, CheckCircle } from 'lucide-react';
 
 export const InspectorPanel: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'INSPECTOR' | 'ACCURACY' | 'EXPORT'>('INSPECTOR');
-  const { selectedComponentId, detectionResults } = useStore();
+  const { selectedComponentId, detectionResults, apiNetlist } = useStore();
 
   const activeResults = detectionResults && detectionResults.length > 0 ? detectionResults : mockDetectionResults;
   const selectedComponent = selectedComponentId ? activeResults.find(c => c.id === selectedComponentId) : null;
@@ -148,34 +148,59 @@ export const InspectorPanel: React.FC = () => {
   );
 
   const renderExport = () => {
+    const netlist = apiNetlist.length > 0 ? apiNetlist : [
+      { wireId: 'W1', label: 'CAN_H', from: 'C1', fromLabel: 'Main ECU', to: 'C2', toLabel: 'Sensor A', confidence: 0.93 },
+      { wireId: 'W2', label: 'CAN_L', from: 'C1', fromLabel: 'Main ECU', to: 'C3', toLabel: 'Sensor B', confidence: 0.91 },
+      { wireId: 'W3', label: 'PWR_12V', from: 'C2', fromLabel: 'Sensor A', to: 'C4', toLabel: 'Power Dist', confidence: 0.95 },
+      { wireId: 'W4', label: 'GND', from: 'C3', fromLabel: 'Sensor B', to: 'C4', toLabel: 'Power Dist', confidence: 0.99 },
+    ];
+
     const handleCSV = () => {
-      const headers = ['Wire ID', 'From', 'To', 'Signal', 'Voltage', 'Confidence'];
-      const rows = mockHarnessData.wires.map(w => {
-        const confData = activeResults.find((d) => d.id === w.id);
-        const conf = confData ? (confData.confidence * 100).toFixed(0) + '%' : '0%';
-        return [w.id, w.source, w.target, w.label, w.voltage, conf];
-      });
+      const headers = ['Wire ID', 'From', 'To', 'Signal', 'Confidence'];
+      const rows = netlist.map(n => [
+        n.wireId, `${n.from} (${n.fromLabel})`, `${n.to} (${n.toLabel})`, n.label, (n.confidence * 100).toFixed(0) + '%'
+      ]);
       downloadCSV(headers, rows, `netlist_${Date.now()}.csv`);
     };
 
     const handleJSON = () => {
-      const exportData = mockHarnessData.wires.map(w => {
-        const confData = activeResults.find((d) => d.id === w.id);
-        return {
-          ...w,
-          confidence: confData ? confData.confidence : 0
-        };
-      });
-      downloadJSON(exportData, `netlist_${Date.now()}.json`);
+      downloadJSON({ components: activeResults, netlist }, `netlist_${Date.now()}.json`);
     };
 
     return (
-      <div className="flex flex-col h-full items-center justify-center p-4">
-        <Download size={48} className="text-neon-green glow-green mb-6" />
+      <div className="flex flex-col h-full overflow-y-auto p-4">
+        <Download size={32} className="text-neon-green glow-green mb-4 mx-auto" />
         <h2 className="font-mono text-sm tracking-[0.2em] text-neon-amber uppercase text-center mb-2">EXTRACTION COMPLETE</h2>
-        <p className="font-mono text-xs text-gray-400 mb-8 text-center">Legacy diagram digitized successfully</p>
+        <p className="font-mono text-xs text-gray-400 mb-4 text-center">Legacy diagram digitized successfully</p>
 
-        <div className="grid grid-cols-2 gap-4 w-full mb-8">
+        {netlist.length > 0 && (
+          <div className="mb-4 overflow-x-auto">
+            <table className="w-full font-mono text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-white/10">
+                  <th className="text-left text-[10px] text-gray-500 py-1 px-2">Wire</th>
+                  <th className="text-left text-[10px] text-gray-500 py-1 px-2">From</th>
+                  <th className="text-left text-[10px] text-gray-500 py-1 px-2">To</th>
+                  <th className="text-left text-[10px] text-gray-500 py-1 px-2">Signal</th>
+                  <th className="text-right text-[10px] text-gray-500 py-1 px-2">Conf</th>
+                </tr>
+              </thead>
+              <tbody>
+                {netlist.map(n => (
+                  <tr key={n.wireId} className="border-b border-white/5 hover:bg-white/5">
+                    <td className="py-1.5 px-2 text-neon-amber">{n.wireId}</td>
+                    <td className="py-1.5 px-2 text-gray-300">{n.fromLabel}</td>
+                    <td className="py-1.5 px-2 text-gray-300">{n.toLabel}</td>
+                    <td className="py-1.5 px-2 text-neon-green">{n.label}</td>
+                    <td className="py-1.5 px-2 text-right text-gray-400">{(n.confidence * 100).toFixed(0)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-4 w-full mb-4">
           <button onClick={handleCSV} className="glass-panel flex flex-col items-center justify-center gap-3 p-4 rounded-xl border border-neon-green/30 hover:shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all group">
             <span className="font-mono text-[10px] text-neon-green uppercase tracking-wider group-hover:text-neon-green/80">Spreadsheet Format</span>
             <span className="font-mono text-xs font-bold text-gray-200">CSV EXPORT</span>
@@ -188,7 +213,7 @@ export const InspectorPanel: React.FC = () => {
         </div>
 
         <div className="font-mono text-[10px] text-gray-500 text-center w-full">
-          4 Connections  ·  9 Components  ·  94.5% Confidence<br/>
+          {netlist.length} Connections  ·  {activeResults.length} Components  ·  94.5% Confidence<br/>
           Processed: {new Date().toLocaleTimeString()}
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from './components/layout/Sidebar';
 import { Viewer2D } from './components/viewers/Viewer2D';
@@ -11,7 +12,16 @@ import InspectorPanel from './components/panels/InspectorPanel';
 import { useStore } from './store/useStore';
 
 function App() {
-  const { compareMode, faultMode, appState, setAppState } = useStore();
+  const { compareMode, faultMode, appState, setAppState, isDemoMode } = useStore();
+  const [showBanner, setShowBanner] = useState(false);
+
+  useEffect(() => {
+    if (appState === 'dashboard') {
+      setShowBanner(true);
+      const timer = setTimeout(() => setShowBanner(false), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [appState]);
 
   return (
     <div className="flex h-screen w-full bg-dark-900 text-gray-200 overflow-hidden relative font-sans selection:bg-neon-amber/30 selection:text-neon-amber">
@@ -110,6 +120,24 @@ function App() {
                   {faultMode && <FaultHeatMapPanel key="fault" />}
                 </AnimatePresence>
               </div>
+
+              <AnimatePresence>
+                {showBanner && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
+                    transition={{ duration: 0.3 }}
+                    className={`fixed bottom-4 right-4 z-50 glass-panel font-mono text-xs px-3 py-1 rounded-lg border ${
+                      isDemoMode 
+                        ? 'text-neon-amber border-neon-amber/30' 
+                        : 'text-neon-green border-neon-green/30'
+                    }`}
+                  >
+                    {isDemoMode ? '⚡ Demo Mode — Backend offline' : '✅ Live API — Backend connected'}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </motion.div>
         )}
