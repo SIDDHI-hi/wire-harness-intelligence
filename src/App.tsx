@@ -8,10 +8,13 @@ import { useStore } from './store/useStore';
 import { ExportPanel } from './components/panels/ExportPanel';
 import { InspectorPanel } from './components/panels/InspectorPanel';
 import { AccuracyPanel } from './components/panels/AccuracyPanel';
-import { Settings2, Activity, Download } from 'lucide-react'; // Icons for the tabs
+// --- 1. NEW AI PREDICTION IMPORT ---
+import { AIPredictionPanel } from './components/panels/AIPredictionPanel'; 
+import { Settings2, Activity, Download } from 'lucide-react'; 
 
 function App() {
-  const { appState, setAppState } = useStore();
+  // --- 2. ADD faultMode TO DESTRUCTURED STORE VARIABLES ---
+  const { appState, setAppState, faultMode } = useStore();
   
   // State to control the right panel tabs
   const [activeTab, setActiveTab] = useState<'inspector' | 'accuracy' | 'export'>('inspector');
@@ -33,8 +36,10 @@ function App() {
             <Sidebar />
             
             {/* TIGHT IDE-STYLE WORKSPACE */}
-            <main className="flex-1 flex p-2 gap-2 overflow-hidden bg-dark-950">
+            <main className="flex-1 flex p-2 gap-2 overflow-hidden bg-dark-950 relative">
               
+              
+
               {/* LEFT: Massive Interactive Canvas (70%) */}
               <div className="flex-[7] min-w-0 bg-[#050505] rounded-lg border border-white/10 overflow-hidden relative shadow-2xl flex flex-col">
                   <div className="absolute top-0 left-0 w-full p-3 z-10 bg-gradient-to-b from-black/80 to-transparent pointer-events-none flex justify-between">

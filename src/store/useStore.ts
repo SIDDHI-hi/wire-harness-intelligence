@@ -2,6 +2,14 @@ import { create } from 'zustand';
 import { mockHarnessData } from '../mockData'; // Fallback data
 import type { HarnessData } from '../mockData';
 
+// New interface for the AI Predictions
+export interface Prediction {
+  id: string;
+  risk_percentage: number;
+  reason: string;
+  severity: 'high' | 'medium' | 'low';
+}
+
 interface AppState {
   appState: 'splash' | 'upload' | 'dashboard';
   setAppState: (state: 'splash' | 'upload' | 'dashboard') => void;
@@ -19,9 +27,14 @@ interface AppState {
   
   faultMode: boolean;
   toggleFaultMode: () => void;
+
+  // --- NEW AI PREDICTION STATE ---
+  aiPredictions: Prediction[];
+  isPredicting: boolean;
+  analyzeTopology: () => Promise<void>;
 }
 
-export const useStore = create<AppState>((set) => ({
+export const useStore = create<AppState>((set, get) => ({
   appState: 'splash',
   setAppState: (state) => set({ appState: state }),
   
@@ -52,4 +65,33 @@ export const useStore = create<AppState>((set) => ({
   
   faultMode: false,
   toggleFaultMode: () => set((state) => ({ faultMode: !state.faultMode, compareMode: false })),
+
+  // --- NEW AI PREDICTION IMPLEMENTATION ---
+  aiPredictions: [],
+  isPredicting: false,
+  
+  analyzeTopology: async () => {
+    const { data } = get(); 
+    
+    // Safety check: ensure we have data to send
+    if (!data || (!data.connectors && !data.nodes)) return;
+
+    set({ isPredicting: true, aiPredictions: [] });
+    
+    try {
+      const response = await fetch('http://127.0.0.1:8000/api/predict-faults', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      
+      if (!response.ok) throw new Error('Failed to fetch predictions');
+      
+      const result = await response.json();
+      set({ aiPredictions: result.predictions, isPredicting: false });
+    } catch (error) {
+      console.error("AI Prediction failed:", error);
+      set({ isPredicting: false });
+    }
+  }
 }));
