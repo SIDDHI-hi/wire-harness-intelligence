@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { mockHarnessData, mockDetectionResults } from '../../mockData';
 import { downloadCSV, downloadJSON } from '../../utils/exportUtils';
-import { Download, CheckCircle } from 'lucide-react';
+import { Download, CheckCircle, AlertCircle } from 'lucide-react';
 
 export const InspectorPanel: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'INSPECTOR' | 'ACCURACY' | 'EXPORT'>('INSPECTOR');
@@ -158,12 +158,17 @@ export const InspectorPanel: React.FC = () => {
   );
 
   const renderExport = () => {
-    const netlist = apiNetlist.length > 0 ? apiNetlist : [
-      { wireId: 'W1', label: 'CAN_H', from: 'C1', fromLabel: 'Main ECU', to: 'C2', toLabel: 'Sensor A', confidence: 0.93 },
-      { wireId: 'W2', label: 'CAN_L', from: 'C1', fromLabel: 'Main ECU', to: 'C3', toLabel: 'Sensor B', confidence: 0.91 },
-      { wireId: 'W3', label: 'PWR_12V', from: 'C2', fromLabel: 'Sensor A', to: 'C4', toLabel: 'Power Dist', confidence: 0.95 },
-      { wireId: 'W4', label: 'GND', from: 'C3', fromLabel: 'Sensor B', to: 'C4', toLabel: 'Power Dist', confidence: 0.99 },
-    ];
+    const netlist = apiNetlist;
+
+    if (netlist.length === 0) {
+      return (
+        <div className="flex flex-col h-full items-center justify-center p-4 text-center">
+          <AlertCircle size={48} className="text-gray-600 mb-4" />
+          <h2 className="font-mono text-sm tracking-[0.2em] text-gray-500 uppercase mb-2">NO DATA AVAILABLE</h2>
+          <p className="font-mono text-xs text-gray-400">Run analysis first to export data</p>
+        </div>
+      );
+    }
 
     const handleCSV = () => {
       const headers = ['Wire ID', 'From', 'To', 'Signal', 'Confidence'];

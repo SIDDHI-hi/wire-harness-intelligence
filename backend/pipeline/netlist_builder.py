@@ -1,6 +1,28 @@
 import time
 import math
 
+WIRE_COLORS = {
+    "CAN_H": "yellow",
+    "CAN_L": "green",
+    "PWR_12V": "red",
+    "PWR_5V": "orange",
+    "GND": "black",
+    "LIN_BUS": "blue",
+    "SIGNAL_A": "white",
+    "SIGNAL_B": "gray",
+}
+
+WIRE_VOLTAGES = {
+    "CAN_H": "5V",
+    "CAN_L": "5V",
+    "PWR_12V": "12V",
+    "PWR_5V": "5V",
+    "GND": "0V",
+    "LIN_BUS": "12V",
+    "SIGNAL_A": "5V",
+    "SIGNAL_B": "3.3V",
+}
+
 def build_netlist(components: list) -> dict:
     start = time.time()
     
@@ -47,14 +69,17 @@ def build_netlist(components: list) -> dict:
                 to_connector = conn
         
         if from_connector and to_connector:
+            wire_label = wire["label"]
             netlist.append({
                 "wireId": wire["id"],
-                "label": wire["label"],
+                "label": wire_label,
                 "from": from_connector["id"],
                 "fromLabel": from_connector["label"],
                 "to": to_connector["id"],
                 "toLabel": to_connector["label"],
-                "confidence": wire["confidence"]
+                "confidence": wire["confidence"],
+                "color": WIRE_COLORS.get(wire_label, "white"),
+                "voltage": WIRE_VOLTAGES.get(wire_label, "Unknown"),
             })
     
     duration = round(time.time() - start, 2)
