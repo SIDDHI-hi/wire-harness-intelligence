@@ -1,0 +1,31 @@
+# ===================================================
+# Wire Harness Digitizer — Python Backend Dependencies
+# ===================================================
+# Install: pip install -r requirements.txt
+# Note: Some packages are large (ultralytics ~300MB, paddleocr ~1GB)
+
+# --- Core API Framework ---
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+python-multipart==0.0.9
+pydantic-settings==2.3.4
+
+# --- Image Processing ---
+opencv-python==4.9.0.80
+Pillow==10.3.0
+pdf2image==1.17.0
+scikit-image==0.23.2
+
+# --- AI / ML ---
+ultralytics==8.2.0
+# paddlepaddle==2.6.1      # Uncomment for PaddleOCR (large download)
+# paddleocr==2.7.3         # Uncomment for PaddleOCR
+
+# --- Graph Theory & Data ---
+networkx==3.3
+pandas==2.2.2
+numpy==1.26.4
+scipy==1.13.0
+
+# --- Utilities ---
+python-dotenv==1.0.1

@@ -16,11 +16,16 @@ export default {
           amber: '#f59e0b',
           green: '#10b981',
           red: '#ef4444',
+          cyan: '#22d3ee',
         }
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-      }
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        mono: ['JetBrains Mono', 'Menlo', 'Consolas', 'monospace'],
+      },
+      animation: {
+        'pulse-slow': 'pulse 3s ease-in-out infinite',
+      },
     },
   },
   plugins: [],

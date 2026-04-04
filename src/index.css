@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -6,6 +6,10 @@
 @layer base {
   body {
     @apply bg-dark-900 text-gray-200 font-sans antialiased overflow-hidden m-0 p-0;
+  }
+
+  ::selection {
+    @apply bg-neon-amber/30 text-neon-amber;
   }
 }
 
@@ -22,13 +26,43 @@
   .glow-red {
     @apply border-neon-red shadow-[0_0_15px_rgba(239,68,68,0.5)];
   }
+  .glow-cyan {
+    @apply border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.5)];
+  }
+
+  /* Scrollbar */
   .custom-scrollbar::-webkit-scrollbar {
-    width: 6px;
+    width: 5px;
+    height: 5px;
   }
   .custom-scrollbar::-webkit-scrollbar-track {
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    @apply bg-dark-700 rounded-full;
+    @apply bg-white/10 rounded-full;
   }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    @apply bg-white/20;
+  }
+
+  /* Firefox scrollbar */
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.1) transparent;
+  }
+}
+
+/* ── Global Animations ── */
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+@keyframes scan-line {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100vh); }
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
 }
