@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Clock, CheckCircle, Loader2 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
@@ -20,10 +20,12 @@ const STAGES: Stage[] = [
 export const PipelineProgress: React.FC<{ isRunning: boolean; onComplete: () => void }> = ({ isRunning, onComplete }) => {
   const [currentStageIndex, setCurrentStageIndex] = useState(0);
   const [progress, setProgress] = useState(0);
+  const [completed, setCompleted] = useState(false);
   const { setDetectionResults } = useStore();
+  const hasCalledComplete = useRef(false);
 
   useEffect(() => {
-    if (!isRunning) return;
+    if (!isRunning || completed) return;
 
     let timeoutId: ReturnType<typeof setTimeout>;
     
@@ -42,7 +44,11 @@ export const PipelineProgress: React.FC<{ isRunning: boolean; onComplete: () => 
         setProgress(100);
         setDetectionResults(mockDetectionResults);
         timeoutId = setTimeout(() => {
-          onComplete();
+          if (!hasCalledComplete.current) {
+            hasCalledComplete.current = true;
+            setCompleted(true);
+            onComplete();
+          }
         }, 500);
         return;
       }
@@ -60,7 +66,7 @@ export const PipelineProgress: React.FC<{ isRunning: boolean; onComplete: () => 
       clearTimeout(timeoutId);
       clearInterval(intervalId);
     };
-  }, [isRunning, onComplete]);
+  }, [isRunning]); // only re-run if isRunning changes
 
   return (
     <div className="flex w-full h-full bg-dark-900 items-center justify-center p-4">
