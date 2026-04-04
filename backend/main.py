@@ -1,135 +1,87 @@
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-import asyncio
-from typing import List, Dict, Any, Optional
+import google.generativeai as genai
+import PIL.Image
+import io
+import json
+import os
+from dotenv import load_dotenv
 
-app = FastAPI(title="Wire Harness Intelligence API (Demo Sync)")
+# 1. Load Environment Variables & Configure Gemini
+load_dotenv()
+api_key = os.getenv("GEMINI_API_KEY")
+if not api_key:
+    print("WARNING: GEMINI_API_KEY not found in .env file!")
 
-# Configure CORS for all origins
+genai.configure(api_key=api_key)
+
+# We use Gemini 1.5 Flash for lightning-fast vision and JSON extraction
+# Upgraded to Gemini 2.5 Flash for next-gen vision parsing
+model = genai.GenerativeModel('gemini-2.5-flash')
+
+# 2. Initialize FastAPI App
+app = FastAPI(title="AETHER Neural Engine - Gemini Edition")
+
+# 3. Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Pydantic models for strict validation
-class QueryRequest(BaseModel):
-    question: str
+@app.get("/")
+def read_root():
+    return {"status": "AETHER Neural Engine (Gemini) Online"}
 
-class DiffRequest(BaseModel):
-    file_id_1: str
-    file_id_2: str
+# 4. The Core Image-to-Netlist Route
+@app.post("/upload-legacy-image")
+async def extract_netlist_from_image(file: UploadFile = File(...)):
+    try:
+        # Read the image and convert it for Gemini using Pillow
+        image_bytes = await file.read()
+        image = PIL.Image.open(io.BytesIO(image_bytes))
+        
+        if file.content_type not in ["image/jpeg", "image/png"]:
+             raise HTTPException(status_code=400, detail="Only JPEG or PNG images are supported.")
 
-# COMPREHENSIVE HARDCODED NETLIST: DYNAMICALLY MATCHED TO "SYNC" DIAGRAM
-MOCK_NETLIST_DATA = {
-    "connectors": [
+        # The VLM Prompt
+        prompt_text = """
+        You are an expert electrical engineering AI. Analyze this legacy 2D wiring diagram.
+        Extract a 'draft netlist' of major components and their connections. 
+        
+        Because the image is complex, do your best to trace the major connections (e.g., Battery, Starter Motor, Generator, Ignition Switch).
+        CRITICAL INSTRUCTION: For every connection you find, assign a "confidence" score from 0 to 100 based on how clearly you can trace the line in the image. If lines cross messily, give a lower score.
+        
+        You MUST output your response matching this exact schema:
         {
-            "id": "X1", "type": "Connector",
-            "x": 320, "y": 112, "width": 60, "height": 35,
-            "label": "X1 (ECU Main)", "diff_state": "unchanged", "risk_score": "low"
-        },
-        {
-            "id": "X4", "type": "Connector",
-            "x": 550, "y": 56, "width": 40, "height": 30,
-            "label": "X4 (Sensor)", "diff_state": "modified", "risk_score": "medium"
-        },
-        {
-            "id": "X12", "type": "Ground",
-            "x": 150, "y": 320, "width": 25, "height": 25,
-            "label": "X12 (Ground A)", "diff_state": "added", "risk_score": "high"
-        },
-        {
-            "id": "X13", "type": "Ground",
-            "x": 550, "y": 320, "width": 25, "height": 25,
-            "label": "X13 (Ground B)", "diff_state": "added", "risk_score": "high"
+          "nodes": [
+            { "id": "BATTERY_1", "type": "Power", "label": "Battery" },
+            { "id": "STARTER_MOTOR_1", "type": "Component", "label": "Starter Motor" }
+          ],
+          "connections": [
+            { "source": "BATTERY_1", "target": "STARTER_MOTOR_1", "wire_color": "Red" }
+          ]
         }
-    ],
-    "wires": [
-        {
-            "id": "W-GND-1", "source": "X1", "target": "X12",
-            "color": "#a3a3a3", "diff_state": "added"
-        },
-        {
-            "id": "W-GND-2", "source": "X1", "target": "X13",
-            "color": "#a3a3a3", "diff_state": "added"
-        },
-        {
-            "id": "W-PWR", "source": "X1", "target": "X4",
-            "color": "#ef4444", "diff_state": "unchanged"
-        },
-        {
-            "id": "W-101", "source": "X1", "target": "X4",
-            "color": "#3b82f6", "diff_state": "unchanged"
-        }
-    ],
-    "diff_state": {
-        "X1": "unchanged", "X4": "modified", "X12": "added", "X13": "added",
-        "W-GND-1": "added", "W-GND-2": "added", "W-PWR": "unchanged", "W-101": "unchanged"
-    },
-    "risk_score": {
-        "X1": "low", "X4": "medium", "X12": "high", "X13": "high"
-    }
-}
+        """
 
-@app.post("/upload")
-async def upload_file(file: UploadFile = File(...)):
-    """
-    Endpoint 1: Accepts a file, simulates processing, and returns a job status.
-    The response time delay builds tension and simulates real analysis.
-    """
-    await asyncio.sleep(1.5)
-    return {"job_id": "job_sync_document", "status": "completed"}
+        # Call Gemini API and force strict JSON output
+        response = model.generate_content(
+            [prompt_text, image],
+            generation_config={"response_mime_type": "application/json"}
+        )
 
-@app.get("/results/{job_id}")
-async def get_results(job_id: str):
-    """
-    Endpoint 2: Returns the hardcoded, comprehensive JSON payload.
-    This JSON is manually synchronized to the "AETHER sync" test document.
-    """
-    return MOCK_NETLIST_DATA
+        # Parse the JSON
+        netlist_json = json.loads(response.text)
 
-@app.post("/diff")
-async def get_diff(payload: DiffRequest):
-    """
-    Endpoint 3: Accepts two file IDs, simulates processing, and returns a delta report.
-    For this prototype, we return the same data.
-    """
-    await asyncio.sleep(1.5)
-    return MOCK_NETLIST_DATA
+        return {"status": "success", "data": netlist_json}
 
-@app.post("/query")
-async def query_llm(payload: QueryRequest):
-    """
-    Endpoint 4: Natural Language Query mocking.
-    Specifically programmed to showcase the netlist understanding.
-    """
-    question = payload.question.lower()
-    
-    # Showcase 1: Identify all ground connections
-    if "ground" in question or "gnd" in question:
-        return {
-            "answer": "ANALYSIS: System successfully identified four (4) matching nodes. Visualizing system ground terminals and associated return paths.",
-            # Highlights multiple items to make search impressive
-            "highlight_ids": ["X12", "X13", "W-GND-1", "W-GND-2"] 
-        }
-    
-    # Showcase 2: Identify power distribution lines
-    if "12v" in question or "power" in question:
-        return {
-            "answer": "ANALYSIS: Locate primary 12V power distribution line (Red / 18 AWG) running from main ECU connector to front collision sensor block.",
-            "highlight_ids": ["W-PWR"]
-        }
-    
-    # Fallback response for unhandled questions
-    return {
-        "answer": "Neural engine complete. Did not find explicit matches for this query, but overall harness health remains within tolerance.",
-        "highlight_ids": []
-    }
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=500, detail="Gemini failed to return valid JSON.")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
     import uvicorn
-    # Make sure to run the uvicorn server outside in the command line or from here
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

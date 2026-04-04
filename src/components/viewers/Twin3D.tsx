@@ -1,27 +1,26 @@
-import React, { useRef } from 'react';
+import React, { useRef, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Box, Cylinder, Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { useStore } from '../../store/useStore';
 
 const COLORS: any = {
-  default: '#6b7280', // Changed from very dark grey to medium grey
-  wire: '#9ca3af',    // Brighter wire color
+  default: '#6b7280',
+  wire: '#9ca3af',
   added: '#10b981',
   removed: '#ef4444',
   modified: '#f59e0b',
-  unchanged: '#4b5563', // Brighter unchanged color
+  unchanged: '#4b5563',
   high: '#ef4444',
   medium: '#f59e0b',
   low: '#10b981',
-  pulse: '#00f0ff',   // Made the pulse Cyan so it matches your neon theme!
+  pulse: '#00f0ff',
 };
 
-const SCALE = 0.05; // Scale down 2D coordinates to 3D space
+const SCALE = 0.05;
 
-import type { Connector } from '../../mockData';
-
-const Connector3D = ({ item, color, isPulsing }: { item: Connector, color: string, isPulsing: boolean }) => {
+// Notice we use 'any' here so TS doesn't yell about missing mock data properties
+const Connector3D = ({ item, color, isPulsing }: { item: any, color: string, isPulsing: boolean }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   
   useFrame((state) => {
@@ -44,8 +43,7 @@ const Connector3D = ({ item, color, isPulsing }: { item: Connector, color: strin
   );
 };
 
-const Wire3D = ({ source, target, color, isPulsing }: { source: Connector, target: Connector, color: string, isPulsing: boolean }) => {
-  // Calculate distance, midpoint and rotation
+const Wire3D = ({ source, target, color, isPulsing }: { source: any, target: any, color: string, isPulsing: boolean }) => {
   const start = new THREE.Vector3(source.x * SCALE - 20, -(source.y * SCALE - 10), 0);
   const end = new THREE.Vector3(target.x * SCALE - 20, -(target.y * SCALE - 10), 0);
   
@@ -68,14 +66,48 @@ const Wire3D = ({ source, target, color, isPulsing }: { source: Connector, targe
 export const Twin3D: React.FC = () => {
   const { data, compareMode, faultMode, pulsingIds } = useStore();
 
+  // 1. FAILSAFE: If there is no data at all, render a placeholder
+  if (!data) {
+    return (
+      <div className="w-full h-full bg-[#0a0a0a] flex items-center justify-center font-mono text-neon-amber">
+        <p>Awaiting valid Neural Netlist...</p>
+      </div>
+    );
+  }
+
+  // 2. DATA NORMALIZATION: Handle both Mock Data and live Gemini Data
+  // Gemini outputs `nodes`, Mock outputs `connectors`
+  const rawNodes = data.connectors || data.nodes || [];
+  const rawWires = data.wires || data.connections || [];
+
+  // 3. FALLBACK COORDINATES: If Gemini didn't provide X/Y, arrange them in a circle!
+  const safeNodes = useMemo(() => {
+    const total = rawNodes.length;
+    return rawNodes.map((n: any, i: number) => {
+      // If it already has x/y (mock data), use it. Otherwise, calculate circle.
+      const radius = 300;
+      const angle = (i / total) * Math.PI * 2;
+      return {
+        ...n,
+        x: n.x !== undefined ? n.x : Math.cos(angle) * radius + 400,
+        y: n.y !== undefined ? n.y : Math.sin(angle) * radius + 300,
+        width: n.width || 60,
+        height: n.height || 40,
+        id: n.id || `node_${i}`
+      };
+    });
+  }, [rawNodes]);
+
   const getColor = (id: string, type: 'connector' | 'wire') => {
     if (pulsingIds.includes(id)) return COLORS.pulse;
     if (compareMode) {
-      const state = data.diff_state[id];
+      // Optional chaining added to prevent crashes if diff_state is missing
+      const state = data?.diff_state?.[id];
       return COLORS[state as keyof typeof COLORS] || COLORS.default;
     }
     if (faultMode) {
-      const state = data.risk_score[id];
+      // Optional chaining added to prevent crashes if risk_score is missing
+      const state = data?.risk_score?.[id];
       return COLORS[state as keyof typeof COLORS] || COLORS.default;
     }
     return type === 'wire' ? COLORS.wire : '#171717';
@@ -88,14 +120,17 @@ export const Twin3D: React.FC = () => {
         <pointLight position={[10, 10, 10]} intensity={1} />
         <OrbitControls enableDamping dampingFactor={0.05} />
         
-        {/* Draw Wires First */}
-        {data.wires.map((wire) => {
-          const source = data.connectors.find(c => c.id === wire.source);
-          const target = data.connectors.find(c => c.id === wire.target);
+        {/* Draw Wires */}
+        {rawWires.map((wire: any, index: number) => {
+          // Check for both 'source' and 'target' matching the node IDs
+          const source = safeNodes.find((c: any) => c.id === wire.source);
+          const target = safeNodes.find((c: any) => c.id === wire.target);
+          
           if (!source || !target) return null;
+          
           return (
             <Wire3D 
-              key={wire.id}
+              key={wire.id || `wire_${index}`}
               source={source} 
               target={target} 
               color={getColor(wire.id, 'wire')}
@@ -105,7 +140,7 @@ export const Twin3D: React.FC = () => {
         })}
 
         {/* Draw Connectors */}
-        {data.connectors.map((c) => (
+        {safeNodes.map((c: any) => (
           <Connector3D 
             key={c.id} 
             item={c} 
