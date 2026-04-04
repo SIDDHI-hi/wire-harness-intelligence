@@ -17,7 +17,7 @@ const COLORS = {
 };
 
 export const Viewer2D: React.FC = () => {
-  const { data, compareMode, faultMode, pulsingIds } = useStore();
+  const { data, compareMode, faultMode, pulsingIds, detectionResults, uploadedImageUrl } = useStore();
   const [showAI, setShowAI] = useState(false);
 
   const getColor = (id: string, type: 'connector' | 'wire') => {
@@ -70,6 +70,9 @@ export const Viewer2D: React.FC = () => {
 
   return (
     <div ref={containerRef} className="w-full h-full relative bg-[#0a0a0a] overflow-hidden flex items-center justify-center">
+      {uploadedImageUrl && (
+        <img src={uploadedImageUrl} alt="Uploaded schematic" className="absolute inset-0 w-full h-full object-contain opacity-30" />
+      )}
       {dimensions.width > 0 && dimensions.height > 0 && (
         <Stage width={dimensions.width} height={dimensions.height} className="absolute inset-0">
           {/* Centering the 800x600 mocked schematic content */}
@@ -156,7 +159,7 @@ export const Viewer2D: React.FC = () => {
             top: dimensions.height / 2 - 300,
           }}
         >
-          {mockDetectionResults.map(comp => {
+          {(detectionResults && detectionResults.length > 0 ? detectionResults : mockDetectionResults).map(comp => {
             const isConnector = comp.type === 'connector';
             const isSplice = comp.type === 'splice';
             const isWire = comp.type === 'wire';

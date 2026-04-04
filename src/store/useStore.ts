@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { mockHarnessData } from '../mockData'; // Fallback data
-import type { HarnessData } from '../mockData';
+import type { HarnessData, DetectedComponent } from '../mockData';
 
 interface AppState {
   selectedFile: File | null;
@@ -16,6 +16,12 @@ interface AppState {
   toggleFaultMode: () => void;
   pulsingIds: string[];
   setPulsingIds: (ids: string[]) => void;
+  uploadedFile: File | null;
+  uploadedImageUrl: string | null;
+  detectionResults: DetectedComponent[];
+  setUploadedFile: (file: File | null) => void;
+  setUploadedImageUrl: (url: string | null) => void;
+  setDetectionResults: (results: DetectedComponent[]) => void;
 }
 
 export const useStore = create<AppState>((set) => ({
@@ -38,4 +44,10 @@ export const useStore = create<AppState>((set) => ({
   })),
   pulsingIds: [],
   setPulsingIds: (ids) => set({ pulsingIds: ids }),
+  uploadedFile: null,
+  uploadedImageUrl: null,
+  detectionResults: [],
+  setUploadedFile: (file) => set({ uploadedFile: file }),
+  setUploadedImageUrl: (url) => set({ uploadedImageUrl: url }),
+  setDetectionResults: (results) => set({ detectionResults: results }),
 }));

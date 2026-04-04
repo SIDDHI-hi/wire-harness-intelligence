@@ -1,13 +1,16 @@
 import React, { useState, useMemo } from 'react';
 import { mockHarnessData, mockDetectionResults } from '../../mockData';
 import { downloadCSV, downloadJSON } from '../../utils/exportUtils';
+import { useStore } from '../../store/useStore';
 
 const NetlistPanel: React.FC = () => {
   const [search, setSearch] = useState('');
+  const { detectionResults } = useStore();
 
   const mergedData = useMemo(() => {
+    const activeResults = detectionResults.length > 0 ? detectionResults : mockDetectionResults;
     return mockHarnessData.wires.map((wire) => {
-      const confData = mockDetectionResults.find((d) => d.id === wire.id);
+      const confData = activeResults.find((d) => d.id === wire.id);
       return {
         ...wire,
         confidence: confData ? confData.confidence : 0,
@@ -31,11 +34,11 @@ const NetlistPanel: React.FC = () => {
     const rows = mergedData.map(d => [
       d.id, d.source, d.target, d.label, d.voltage, (d.confidence * 100).toFixed(0) + '%'
     ]);
-    downloadCSV(headers, rows, 'netlist_export.csv');
+    downloadCSV(headers, rows, `netlist_${Date.now()}.csv`);
   };
 
   const handleExportJSON = () => {
-    downloadJSON(mergedData, 'netlist_export.json');
+    downloadJSON(mergedData, `netlist_${Date.now()}.json`);
   };
 
   return (

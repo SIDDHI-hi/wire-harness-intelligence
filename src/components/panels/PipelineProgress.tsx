@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Clock, CheckCircle, Loader2 } from 'lucide-react';
+import { useStore } from '../../store/useStore';
+import { mockDetectionResults } from '../../mockData';
 
 interface Stage {
   id: number;
@@ -18,6 +20,7 @@ const STAGES: Stage[] = [
 export const PipelineProgress: React.FC<{ isRunning: boolean; onComplete: () => void }> = ({ isRunning, onComplete }) => {
   const [currentStageIndex, setCurrentStageIndex] = useState(0);
   const [progress, setProgress] = useState(0);
+  const { setDetectionResults } = useStore();
 
   useEffect(() => {
     if (!isRunning) return;
@@ -37,6 +40,7 @@ export const PipelineProgress: React.FC<{ isRunning: boolean; onComplete: () => 
       if (index >= STAGES.length) {
         clearInterval(intervalId);
         setProgress(100);
+        setDetectionResults(mockDetectionResults);
         timeoutId = setTimeout(() => {
           onComplete();
         }, 500);

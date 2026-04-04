@@ -4,7 +4,7 @@ import { Upload, FileDown, AlertCircle } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 
 export const UploadZone = () => {
-  const { setAppState, setData } = useStore();
+  const { setAppState, setData, setUploadedFile, setUploadedImageUrl } = useStore();
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +35,8 @@ export const UploadZone = () => {
       const resultData = await resultsRes.json();
 
       // 4. Update Global Store and Redirect
+      setUploadedFile(file);
+      setUploadedImageUrl(URL.createObjectURL(file));
       setData(resultData);
       setAppState('analyzing');
 
