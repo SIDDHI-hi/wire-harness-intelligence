@@ -12,6 +12,13 @@ export const UploadZone = () => {
 
   const handleFileUpload = async (file: File) => {
     if (!file) return;
+    
+    // Optional frontend validation to ensure they upload an image
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+      setError("INVALID FORMAT: Please upload a JPG or PNG image.");
+      return;
+    }
+
     setError(null);
     setIsProcessing(true);
 
@@ -20,29 +27,35 @@ export const UploadZone = () => {
       const formData = new FormData();
       formData.append("file", file);
 
-      // 2. POST to FastAPI Upload Endpoint
-      const uploadRes = await fetch("http://localhost:8000/upload", {
+      // 2. POST directly to our new Claude Vision Endpoint
+      const uploadRes = await fetch("http://localhost:8000/upload-legacy-image", {
         method: "POST",
         body: formData,
       });
       
-      if (!uploadRes.ok) throw new Error("Upload failed");
-      const { job_id } = await uploadRes.json();
+      // Handle HTTP errors cleanly
+      if (!uploadRes.ok) {
+        const errorData = await uploadRes.json().catch(() => null);
+        throw new Error(errorData?.detail || "Vision analysis failed");
+      }
 
-      // 3. GET Results from FastAPI (Your hardcoded JSON)
-      const resultsRes = await fetch(`http://localhost:8000/results/${job_id}`);
-      if (!resultsRes.ok) throw new Error("Could not retrieve analysis");
-      const resultData = await resultsRes.json();
+      // 3. Extract the JSON payload (Claude's draft netlist)
+      const result = await uploadRes.json();
 
-      // 4. Update Global Store and Redirect
-      setData(resultData);
+      // 4. Update Global Store and Redirect to the 3D Dashboard
+      setData(result.data);
       setAppState('dashboard');
 
-    } catch (err) {
+    } catch (err: any) {
       console.error("Backend error:", err);
-      setError("NEURAL LINK FAILURE: Ensure Python backend is running on port 8000");
+      // Give a highly specific error message based on the failure
+      setError(err.message === "Failed to fetch" 
+        ? "NEURAL LINK FAILURE: Ensure Python backend is running on port 8000" 
+        : `PROCESSING ERROR: ${err.message}`);
     } finally {
       setIsProcessing(false);
+      // Reset input so the user can upload the same file again if they want
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -63,7 +76,7 @@ export const UploadZone = () => {
 
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="z-10 text-center mb-12">
         <h2 className="text-3xl text-white font-bold tracking-[0.4em] uppercase mb-4">Initialize Sequence</h2>
-        <p className="text-[#00f0ff]/60 tracking-widest text-xs">AWAITING BLUEPRINT INGESTION FOR DIGITAL TWIN GENERATION</p>
+        <p className="text-[#00f0ff]/60 tracking-widest text-xs">AWAITING LEGACY DIAGRAM FOR AI VISION EXTRACTION</p>
       </motion.div>
 
       <motion.div
@@ -77,7 +90,13 @@ export const UploadZone = () => {
             : 'border-white/20 bg-white/5 hover:border-[#00f0ff]/50'
         } ${isProcessing ? 'pointer-events-none opacity-50' : ''}`}
       >
-        <input type="file" ref={fileInputRef} className="hidden" onChange={(e) => e.target.files && handleFileUpload(e.target.files[0])} />
+        <input 
+          type="file" 
+          accept="image/jpeg, image/png" 
+          ref={fileInputRef} 
+          className="hidden" 
+          onChange={(e) => e.target.files && handleFileUpload(e.target.files[0])} 
+        />
         
         <div className="flex flex-col items-center gap-6">
           {isProcessing ? (
@@ -90,11 +109,11 @@ export const UploadZone = () => {
 
           <div className="text-center">
             {isProcessing ? (
-              <h3 className="text-lg font-bold text-[#00f0ff] animate-pulse tracking-[0.2em]">PROCESSING NEURAL ANALYSIS...</h3>
+              <h3 className="text-lg font-bold text-[#00f0ff] animate-pulse tracking-[0.2em]">CLAUDE VISION ANALYZING...</h3>
             ) : (
               <>
-                <h3 className="text-lg font-bold text-white mb-2 tracking-[0.2em]">DEPLOY 2D HARNESS DRAWING</h3>
-                <p className="text-[10px] text-white/40 tracking-[0.3em]">DRAG & DROP OR CLICK TO BROWSE</p>
+                <h3 className="text-lg font-bold text-white mb-2 tracking-[0.2em]">UPLOAD LEGACY DRAWING</h3>
+                <p className="text-[10px] text-white/40 tracking-[0.3em]">DRAG & DROP OR CLICK TO BROWSE (JPG/PNG)</p>
               </>
             )}
           </div>
