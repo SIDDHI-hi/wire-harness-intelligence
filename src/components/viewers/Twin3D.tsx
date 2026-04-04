@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, Box, Cylinder, Text } from '@react-three/drei';
+import { OrbitControls, Box, Cylinder, Text, Edges } from '@react-three/drei';
 import * as THREE from 'three';
 import { useStore } from '../../store/useStore';
 
@@ -37,7 +37,8 @@ const Connector3D = ({ item, color, isPulsing, isSelected, onClick }: { item: Co
   return (
     <group position={[item.x * SCALE - 20, -(item.y * SCALE - 10), 0]} onClick={(e) => { e.stopPropagation(); onClick?.(); }}>
       <Box ref={meshRef} args={[item.width * SCALE, item.height * SCALE, 2]}>
-        <meshStandardMaterial color={isSelected ? '#ffffff' : color} emissive={isPulsing || isSelected ? (isSelected ? '#ffffff' : color) : '#000000'} emissiveIntensity={isPulsing || isSelected ? 1 : 0} />
+        <meshStandardMaterial color={color} emissive={isPulsing || isSelected ? color : '#000000'} emissiveIntensity={isSelected ? 1.5 : (isPulsing ? 1 : 0)} />
+        {isSelected && <Edges scale={1.05} color="white" />}
       </Box>
       <Text position={[0, item.height * SCALE / 2 + 0.5, 0]} fontSize={0.8} color="white">
         {item.label}
