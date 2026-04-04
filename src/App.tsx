@@ -8,6 +8,7 @@ import { FaultHeatMapPanel } from './components/panels/FaultHeatMapPanel';
 import { SplashScreen } from './components/layout/SplashScreen';
 import { UploadZone } from './components/layout/UploadZone';
 import { PipelineProgress } from './components/panels/PipelineProgress';
+import NetlistPanel from './components/panels/NetlistPanel';
 import { useStore } from './store/useStore';
 
 function App() {
@@ -98,6 +99,9 @@ function App() {
               </div>
 
               <NLQueryPanel />
+              <div className="h-48 overflow-hidden">
+                <NetlistPanel />
+              </div>
             </main>
           </motion.div>
         )}
