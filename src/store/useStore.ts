@@ -6,7 +6,6 @@ interface AppState {
   appState: 'splash' | 'upload' | 'dashboard';
   setAppState: (state: 'splash' | 'upload' | 'dashboard') => void;
   
-  // --- NEW VIEW STATE FOR 3D / NETLIST ---
   viewMode: 'netlist' | 'viewer2d' | 'viewer3d';
   setViewMode: (mode: 'netlist' | 'viewer2d' | 'viewer3d') => void;
   
@@ -14,19 +13,19 @@ interface AppState {
   setSelectedItem: (item: any | null) => void;
   
   updateNodePosition: (id: string, x: number, y: number) => void;
-  
-  // --- NEW: 3D Dragging State ---
   updateNodePosition3D: (id: string, x: number, y: number, z: number) => void;
+  
+  // --- NEW: 3D Asset Management ---
+  updateNodeModel: (id: string, modelUrl: string) => void;
+  upload3DModel: (file: File, nodeId: string) => Promise<void>;
   
   data: HarnessData | any; 
   setData: (newData: HarnessData | any) => void; 
   
-  // --- NEW: HISTORY / UNDO STATE ---
   history: any[];
   saveHistory: () => void;
   undo: () => void;
 
-  // --- DATABASE & SESSION ACTIONS ---
   projects: any[];
   fetchProjects: () => Promise<void>;
   saveCurrentProject: (name?: string) => Promise<void>;
@@ -43,7 +42,6 @@ export const useStore = create<AppState>((set, get) => ({
   appState: 'splash',
   setAppState: (state) => set({ appState: state }),
   
-  // Default to the Netlist view when entering the dashboard
   viewMode: 'netlist',
   setViewMode: (mode) => set({ viewMode: mode }),
   
@@ -65,7 +63,6 @@ export const useStore = create<AppState>((set, get) => ({
     return { data: newData };
   }),
 
-  // --- NEW: Handle saving 3D coordinates when dragging finishes ---
   updateNodePosition3D: (id, x, y, z) => set((state) => {
     let newData = { ...state.data };
     
@@ -83,15 +80,63 @@ export const useStore = create<AppState>((set, get) => ({
     return { data: newData };
   }),
 
+  // --- NEW: Attach 3D Model URL to a specific component ---
+  updateNodeModel: (id, modelUrl) => set((state) => {
+    let newData = { ...state.data };
+    
+    if (newData?.connectors) {
+      newData.connectors = newData.connectors.map((c: any) => 
+        c.id === id ? { ...c, modelUrl } : c
+      );
+    }
+    if (newData?.nodes) {
+      newData.nodes = newData.nodes.map((n: any) => 
+        n.id === id ? { ...n, modelUrl } : n
+      );
+    }
+    
+    // Also update the selected item if it's the one we just modified
+    const currentSelected = state.selectedItem;
+    if (currentSelected && currentSelected.id === id) {
+      set({ selectedItem: { ...currentSelected, modelUrl } });
+    }
+    
+    return { data: newData };
+  }),
+
+  // --- NEW: Upload to Backend and trigger state update ---
+  upload3DModel: async (file, nodeId) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    
+    try {
+      const res = await fetch('http://localhost:8000/api/upload-model', {
+        method: 'POST',
+        body: formData,
+      });
+      
+      const result = await res.json();
+      
+      if (result.url) {
+        get().saveHistory(); // Snapshot before applying the model
+        get().updateNodeModel(nodeId, result.url);
+      } else {
+        console.error("Upload failed:", result.error);
+        alert(result.error);
+      }
+    } catch (err) {
+      console.error("Network error during upload:", err);
+      alert("CONNECTION_ERROR: Make sure the Python backend is running.");
+    }
+  },
+
   data: mockHarnessData, 
   setData: (newData) => set({ data: newData }),
 
-  // --- NEW: HISTORY ACTIONS ---
   history: [],
   saveHistory: () => {
     const { data, history } = get();
     if (data) {
-      // Deep clone the current data state and push to history stack (max 30 steps to save memory)
       const newHistory = [...history, JSON.parse(JSON.stringify(data))].slice(-30);
       set({ history: newHistory });
     }
@@ -99,14 +144,14 @@ export const useStore = create<AppState>((set, get) => ({
   undo: () => {
     const { history } = get();
     if (history.length > 0) {
-      // Pop the last state off the stack and apply it
       const previousData = history[history.length - 1];
       const newHistory = history.slice(0, -1);
-      set({ data: previousData, history: newHistory });
+      
+      // We also need to clear selected item if we undo, just to be safe
+      set({ data: previousData, history: newHistory, selectedItem: null });
     }
   },
 
-  // --- DATABASE IMPLEMENTATIONS ---
   projects: [],
   
   fetchProjects: async () => {
@@ -142,10 +187,10 @@ export const useStore = create<AppState>((set, get) => ({
 
   resetSession: () => set({
     appState: 'upload',
-    viewMode: 'netlist', // Reset the view mode when starting over
+    viewMode: 'netlist', 
     data: null,
     selectedItem: null,
-    history: [] // Reset history on new session
+    history: [] 
   }),
 
   compareMode: false,

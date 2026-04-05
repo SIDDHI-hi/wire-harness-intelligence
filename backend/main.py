@@ -1,5 +1,6 @@
 from fastapi import FastAPI, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles # <-- NEW: For serving 3D models
 import google.generativeai as genai
 import cv2
 import numpy as np
@@ -9,6 +10,7 @@ import os
 import json
 import re
 import datetime
+import shutil # <-- NEW: For saving uploaded files
 from dotenv import load_dotenv
 import fitz  
 import cairosvg  
@@ -29,6 +31,12 @@ app.add_middleware(
     allow_methods=["*"], 
     allow_headers=["*"]
 )
+
+# --- NEW: SETUP LOCAL 3D ASSET CDN ---
+# Create a directory to store 3D models if it doesn't exist
+os.makedirs("static/models", exist_ok=True)
+# Mount the static directory so the frontend can access files via URL
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # 3. DATABASE SETUP
 DATABASE_URL = "sqlite:///./aether.db" 
@@ -75,26 +83,11 @@ def preprocess_image_for_ai(image_bytes):
 
 
 def build_adjacency(netlist: dict) -> dict:
-    """
-    Post-processing: recompute each node's connected_to list directly
-    from the connections array. This is the authoritative source of truth
-    — the AI's connected_to hints are a starting point, but the graph
-    edges always win. Runs in O(E) time.
-
-    Each connected_to entry shape:
-    {
-        "id":         <neighbour node id>,
-        "wire_color": <colour of the joining wire>,
-        "confidence": <AI confidence 0-100>
-    }
-    """
     nodes       = netlist.get("nodes", [])
     connections = netlist.get("connections", [])
 
-    # Build id → node lookup
     node_map: dict = {n["id"]: n for n in nodes}
 
-    # Reset adjacency on every node so we don't double-append on retry
     for node in nodes:
         node["connected_to"] = []
 
@@ -109,13 +102,11 @@ def build_adjacency(netlist: dict) -> dict:
             "confidence": conn.get("confidence", 0),
         }
 
-        # Source → Target
         if src_id in node_map:
             already = [c["id"] for c in node_map[src_id]["connected_to"]]
             if tgt_id not in already:
                 node_map[src_id]["connected_to"].append({"id": tgt_id, **wire_meta})
 
-        # Target → Source  (undirected harness graph)
         if tgt_id in node_map:
             already = [c["id"] for c in node_map[tgt_id]["connected_to"]]
             if src_id not in already:
@@ -123,6 +114,38 @@ def build_adjacency(netlist: dict) -> dict:
 
     netlist["nodes"] = list(node_map.values())
     return netlist
+
+# --- NEW: 3D ASSET UPLOAD ENDPOINT ---
+@app.post("/api/upload-model")
+async def upload_3d_model(file: UploadFile = File(...)):
+    """
+    Receives a .glb or .gltf file from the frontend, saves it to the local 
+    static CDN folder, and returns the URL for <model-viewer> to consume.
+    """
+    try:
+        ext = file.filename.split('.')[-1].lower()
+        if ext not in ['glb', 'gltf']:
+            return {"error": "INVALID_FORMAT: Only .glb and .gltf 3D models are supported."}
+
+        # Add timestamp to prevent overwriting assets with the same name
+        timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
+        safe_filename = f"{timestamp}_{file.filename.replace(' ', '_')}"
+        file_path = os.path.join("static", "models", safe_filename)
+
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+
+        # Build the exact URL the frontend will use to fetch the asset
+        file_url = f"http://localhost:8000/static/models/{safe_filename}"
+        
+        return {
+            "status": "success", 
+            "url": file_url, 
+            "filename": safe_filename
+        }
+    except Exception as e:
+        print(f"Model Upload Error: {e}")
+        return {"error": f"UPLOAD_FAILED: Could not save the 3D asset. {str(e)}"}
 
 
 @app.post("/api/save")
@@ -153,7 +176,6 @@ async def get_projects():
 @app.post("/api/extract")
 async def extract_netlist(file: UploadFile = File(...)):
     try:
-        # --- STAGE 1: IMAGE PROCESSING ---
         try:
             raw_bytes = await file.read()
             png_bytes = convert_to_png(raw_bytes, file.filename)
@@ -165,7 +187,6 @@ async def extract_netlist(file: UploadFile = File(...)):
             print(f"Format Error: {img_e}")
             return {"error": "IMAGE_ERROR: Failed to process the image format. Please ensure it is a valid JPG, PNG, PDF, or SVG."}
         
-        # --- STAGE 1.5: THE GATEKEEPER (IMAGE VALIDATION) ---
         print("Running Stage 1.5: Validating Image Type...")
         try:
             validation_prompt = """
@@ -180,10 +201,6 @@ async def extract_netlist(file: UploadFile = File(...)):
             print(f"Validation Error: {val_e}")
             return {"error": f"AI_API_ERROR: Failed to validate the image with AI. Details: {str(val_e)}"}
 
-        # --- STAGE 2: AI / GEMINI EXTRACTION ---
-        # Schema now includes connected_to per node so the AI fills it in
-        # as a hint; build_adjacency() will recompute it authoritatively
-        # from the connections array in Stage 3.
         json_schema = """
         {
           "nodes": [
@@ -249,14 +266,10 @@ async def extract_netlist(file: UploadFile = File(...)):
                 return {"error": "AI_QUOTA_ERROR: Google Gemini rate limit exceeded. Please wait 60 seconds and try again."}
             return {"error": f"AI_API_ERROR: Failed to communicate with Google Gemini. Details: {str(ai_e)}"}
 
-        # --- STAGE 3: JSON PARSING + SERVER-SIDE ADJACENCY ENRICHMENT ---
         try:
             draft_json_text = extract_json_from_text(response_1.text)
             parsed = json.loads(draft_json_text)
 
-            # Recompute connected_to from the connections array so the lists
-            # are always consistent with the edges, regardless of what the AI
-            # put in connected_to directly.
             print("Running Stage 3: Server-side adjacency enrichment...")
             enriched = build_adjacency(parsed)
             return enriched
