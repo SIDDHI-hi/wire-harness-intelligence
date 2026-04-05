@@ -3,16 +3,16 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Text, Line, TransformControls, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { useStore } from '../../store/useStore';
-
+ 
 const THEME = {
   bg: '#F8F9FA',
   edge: '#CBD5E1',
   text: '#334155',
   accent: '#0284C7',
 };
-
+ 
 const SCALE = 0.05;
-
+ 
 // ─── Component type detection ─────────────────────────────────────────────────
 function detectComponentType(label: string): string {
   const l = label.toLowerCase();
@@ -42,7 +42,7 @@ function detectComponentType(label: string): string {
   if (l.includes('power') || l.includes('pwr') || l.includes('supply') || l.includes('distribution') || l.includes('pdb') || l.includes('pdm')) return 'power';
   return 'generic';
 }
-
+ 
 // ─── Colors per type ──────────────────────────────────────────────────────────
 const TYPE_COLORS: Record<string, { body: string; accent: string; emissive: string; legend: string }> = {
   connector: { body: '#2563EB', accent: '#1D4ED8', emissive: '#1e40af', legend: 'Connector' },
@@ -61,9 +61,9 @@ const TYPE_COLORS: Record<string, { body: string; accent: string; emissive: stri
   power:     { body: '#EF4444', accent: '#DC2626', emissive: '#7f1d1d', legend: 'Power / Dist.' },
   generic:   { body: '#94A3B8', accent: '#64748B', emissive: '#1e293b', legend: 'Generic' },
 };
-
+ 
 // ─── 3D Component Models ──────────────────────────────────────────────────────
-
+ 
 /** Multi-pin connector housing */
 const ConnectorModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -93,7 +93,7 @@ const ConnectorModel = ({ color, hovered, isSelected }: any) => (
     )}
   </group>
 );
-
+ 
 /** Relay – box body with coil housing bump */
 const RelayModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -126,7 +126,7 @@ const RelayModel = ({ color, hovered, isSelected }: any) => (
     ))}
   </group>
 );
-
+ 
 /** Blade fuse */
 const FuseModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -161,7 +161,7 @@ const FuseModel = ({ color, hovered, isSelected }: any) => (
     </mesh>
   </group>
 );
-
+ 
 /** ECU / control module – flat PCB-like housing */
 const ECUModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -203,7 +203,7 @@ const ECUModel = ({ color, hovered, isSelected }: any) => (
     ))}
   </group>
 );
-
+ 
 /** Sensor – hex body + threaded tip */
 const SensorModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -241,7 +241,7 @@ const SensorModel = ({ color, hovered, isSelected }: any) => (
     ))}
   </group>
 );
-
+ 
 /** Splice / junction point – heat-shrink sleeve with wire stubs */
 const SpliceModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -268,7 +268,7 @@ const SpliceModel = ({ color, hovered, isSelected }: any) => (
     ))}
   </group>
 );
-
+ 
 /** Ground point – stud, ring terminal, plate */
 const GroundModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -299,7 +299,7 @@ const GroundModel = ({ color, hovered, isSelected }: any) => (
     </mesh>
   </group>
 );
-
+ 
 /** Battery */
 const BatteryModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -335,7 +335,7 @@ const BatteryModel = ({ color, hovered, isSelected }: any) => (
     </mesh>
   </group>
 );
-
+ 
 /** Motor / actuator / pump */
 const MotorModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -366,7 +366,7 @@ const MotorModel = ({ color, hovered, isSelected }: any) => (
     </mesh>
   </group>
 );
-
+ 
 /** Switch */
 const SwitchModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -394,7 +394,7 @@ const SwitchModel = ({ color, hovered, isSelected }: any) => (
     ))}
   </group>
 );
-
+ 
 /** Diode / LED – glass body with polarity band */
 const DiodeModel = ({ color, hovered, isSelected }: any) => (
   <group rotation={[0, 0, Math.PI / 2]}>
@@ -426,7 +426,7 @@ const DiodeModel = ({ color, hovered, isSelected }: any) => (
     </mesh>
   </group>
 );
-
+ 
 /** Resistor – small cylinder with colour bands */
 const ResistorModel = ({ color, hovered, isSelected }: any) => (
   <group rotation={[0, 0, Math.PI / 2]}>
@@ -454,7 +454,7 @@ const ResistorModel = ({ color, hovered, isSelected }: any) => (
     ))}
   </group>
 );
-
+ 
 /** Capacitor – electrolytic can */
 const CapacitorModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -486,7 +486,7 @@ const CapacitorModel = ({ color, hovered, isSelected }: any) => (
     ))}
   </group>
 );
-
+ 
 /** Power distribution box */
 const PowerModel = ({ color, hovered, isSelected }: any) => (
   <group>
@@ -519,7 +519,7 @@ const PowerModel = ({ color, hovered, isSelected }: any) => (
     </mesh>
   </group>
 );
-
+ 
 /** Fallback box */
 const GenericModel = ({ hovered, isSelected }: any) => (
   <group>
@@ -538,7 +538,7 @@ const GenericModel = ({ hovered, isSelected }: any) => (
     </mesh>
   </group>
 );
-
+ 
 // ─── Model registry ───────────────────────────────────────────────────────────
 const COMPONENT_MODELS: Record<string, React.FC<any>> = {
   connector: ConnectorModel,
@@ -557,7 +557,7 @@ const COMPONENT_MODELS: Record<string, React.FC<any>> = {
   power:     PowerModel,
   generic:   GenericModel,
 };
-
+ 
 // ─── CameraController ─────────────────────────────────────────────────────────
 const CameraController = ({ targetNode, orbitEnabled }: { targetNode: any; orbitEnabled: boolean }) => {
   const controlsRef = useRef<any>(null);
@@ -581,18 +581,18 @@ const CameraController = ({ targetNode, orbitEnabled }: { targetNode: any; orbit
     />
   );
 };
-
+ 
 // ─── DraggableNode ────────────────────────────────────────────────────────────
 const DraggableNode = ({
   node, isSelected, setSelectedItem, updatePosition, setOrbitEnabled, saveHistory,
 }: any) => {
   const meshRef = useRef<THREE.Group>(null);
   const [hovered, setHovered] = useState(false);
-
+ 
   const componentType = detectComponentType(node.label);
   const colors = TYPE_COLORS[componentType] ?? TYPE_COLORS.generic;
   const ComponentModel = COMPONENT_MODELS[componentType] ?? GenericModel;
-
+ 
   return (
     <>
       <group ref={meshRef} position={[node.x, node.y, node.z]}>
@@ -602,7 +602,7 @@ const DraggableNode = ({
           onPointerOut={(e) => { e.stopPropagation(); setHovered(false); document.body.style.cursor = 'auto'; }}
         >
           <ComponentModel color={colors} hovered={hovered} isSelected={isSelected} />
-
+ 
           <Billboard follow={true}>
             {/* Component label */}
             <Text
@@ -628,7 +628,7 @@ const DraggableNode = ({
           </Billboard>
         </group>
       </group>
-
+ 
       {isSelected && (
         <TransformControls
           object={meshRef}
@@ -645,31 +645,31 @@ const DraggableNode = ({
     </>
   );
 };
-
+ 
 // ─── Viewer3D ─────────────────────────────────────────────────────────────────
 export const Viewer3D: React.FC = () => {
   const { data, selectedItem, setSelectedItem, updateNodePosition3D, saveHistory } = useStore();
   const [orbitEnabled, setOrbitEnabled] = useState(true);
   const [hideOthers, setHideOthers] = useState(false);
-
+ 
   // Reset isolation whenever selection changes
   useEffect(() => { setHideOthers(false); }, [selectedItem?.id]);
-
+ 
   if (!data) return (
     <div className="w-full h-full flex items-center justify-center text-[#0284C7] bg-[#F8F9FA]">
       INITIALIZING 3D ENGINE...
     </div>
   );
-
+ 
   const rawNodes = data.connectors || data.nodes || [];
   const rawWires = data.wires || data.connections || [];
-
+ 
   const safeNodes = useMemo(() => {
     const nodes = rawNodes.map((n: any, i: number) => {
       let x = n.x !== undefined ? n.x : (n.coordinates_3d?.x !== undefined ? n.coordinates_3d.x * SCALE : null);
       let y = n.y !== undefined ? n.y : (n.coordinates_3d?.y !== undefined ? n.coordinates_3d.y * SCALE : null);
       let z = n.z !== undefined ? n.z : (n.coordinates_3d?.z !== undefined ? n.coordinates_3d.z * SCALE : null);
-
+ 
       if (x === null || y === null || z === null) {
         const columns = Math.ceil(Math.sqrt(rawNodes.length));
         x = ((i % columns) * 20) - 20;
@@ -678,7 +678,7 @@ export const Viewer3D: React.FC = () => {
       }
       return { ...n, x, y, z, id: n.id || `node_${i}`, label: n.label || n.id || 'COMPONENT' };
     });
-
+ 
     for (let iter = 0; iter < 15; iter++) {
       let hasOverlap = false;
       for (let i = 0; i < nodes.length; i++) {
@@ -702,18 +702,18 @@ export const Viewer3D: React.FC = () => {
     }
     return nodes;
   }, [rawNodes]);
-
+ 
   const targetNodeForCamera = selectedItem?.type === 'node'
     ? safeNodes.find((n: any) => n.id === selectedItem.id)
     : null;
-
+ 
   // Collect only types actually present in the netlist
   const presentTypes = useMemo(() => {
     const seen = new Set<string>();
     safeNodes.forEach((n: any) => seen.add(detectComponentType(n.label)));
     return [...seen];
   }, [safeNodes]);
-
+ 
   // ── Isolation: build the visible-node set when "hide others" is active ──────
   const { visibleNodeIds, visibleWireIndices } = useMemo(() => {
     if (!hideOthers || selectedItem?.type !== 'node') {
@@ -731,12 +731,12 @@ export const Viewer3D: React.FC = () => {
     });
     return { visibleNodeIds: connectedNodeIds, visibleWireIndices: wireIndices };
   }, [hideOthers, selectedItem, rawWires]);
-
+ 
   const canIsolate = selectedItem?.type === 'node';
-
+ 
   return (
     <div className="w-full h-full bg-[#F8F9FA] relative">
-
+ 
       {/* ── Type legend ── */}
       <div
         className="absolute top-3 right-3 z-10 rounded-lg p-2.5 text-xs shadow border"
@@ -760,7 +760,7 @@ export const Viewer3D: React.FC = () => {
             </div>
           );
         })}
-
+ 
         {/* ── Hide Others button ── */}
         <div style={{ marginTop: 10, borderTop: '1px solid #E2E8F0', paddingTop: 10 }}>
           <button
@@ -823,7 +823,7 @@ export const Viewer3D: React.FC = () => {
           )}
         </div>
       </div>
-
+ 
       <Canvas
         camera={{ position: [20, 15, 25], fov: 45 }}
         onPointerMissed={() => setSelectedItem(null)}
@@ -831,14 +831,14 @@ export const Viewer3D: React.FC = () => {
         <ambientLight intensity={1.4} />
         <directionalLight position={[10, 20, 10]} intensity={2} castShadow />
         <directionalLight position={[-8, -4, -8]} intensity={0.5} />
-
+ 
         <CameraController targetNode={targetNodeForCamera} orbitEnabled={orbitEnabled} />
-
+ 
         {/* Wires */}
         {rawWires.map((wire: any, index: number) => {
           // Isolation: skip wires not in the focused set
           if (visibleWireIndices && !visibleWireIndices.has(index)) return null;
-
+ 
           const s = safeNodes.find((c: any) => c.id === wire.source);
           const t = safeNodes.find((c: any) => c.id === wire.target);
           if (!s || !t) return null;
@@ -857,7 +857,7 @@ export const Viewer3D: React.FC = () => {
             />
           );
         })}
-
+ 
         {/* Nodes */}
         {safeNodes
           .filter((node: any) => !visibleNodeIds || visibleNodeIds.has(node.id))

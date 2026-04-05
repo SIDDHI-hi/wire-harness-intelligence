@@ -74,6 +74,57 @@ def preprocess_image_for_ai(image_bytes):
     return Image.fromarray(thresh)
 
 
+def build_adjacency(netlist: dict) -> dict:
+    """
+    Post-processing: recompute each node's connected_to list directly
+    from the connections array. This is the authoritative source of truth
+    — the AI's connected_to hints are a starting point, but the graph
+    edges always win. Runs in O(E) time.
+
+    Each connected_to entry shape:
+    {
+        "id":         <neighbour node id>,
+        "wire_color": <colour of the joining wire>,
+        "confidence": <AI confidence 0-100>
+    }
+    """
+    nodes       = netlist.get("nodes", [])
+    connections = netlist.get("connections", [])
+
+    # Build id → node lookup
+    node_map: dict = {n["id"]: n for n in nodes}
+
+    # Reset adjacency on every node so we don't double-append on retry
+    for node in nodes:
+        node["connected_to"] = []
+
+    for conn in connections:
+        src_id = conn.get("source")
+        tgt_id = conn.get("target")
+        if not src_id or not tgt_id:
+            continue
+
+        wire_meta = {
+            "wire_color": conn.get("wire_color", "Unknown"),
+            "confidence": conn.get("confidence", 0),
+        }
+
+        # Source → Target
+        if src_id in node_map:
+            already = [c["id"] for c in node_map[src_id]["connected_to"]]
+            if tgt_id not in already:
+                node_map[src_id]["connected_to"].append({"id": tgt_id, **wire_meta})
+
+        # Target → Source  (undirected harness graph)
+        if tgt_id in node_map:
+            already = [c["id"] for c in node_map[tgt_id]["connected_to"]]
+            if src_id not in already:
+                node_map[tgt_id]["connected_to"].append({"id": src_id, **wire_meta})
+
+    netlist["nodes"] = list(node_map.values())
+    return netlist
+
+
 @app.post("/api/save")
 async def save_netlist(payload: dict):
     db = SessionLocal()
@@ -123,7 +174,6 @@ async def extract_netlist(file: UploadFile = File(...)):
             """
             validation_response = model.generate_content([clean_image, validation_prompt])
             
-            # If the AI says NO, we block it and return a custom error
             if "NO" in validation_response.text.upper():
                 return {"error": "VALIDATION_REJECTED: The uploaded image does not appear to be a wire harness or electrical schematic. Please upload a valid circuit diagram."}
         except Exception as val_e:
@@ -131,40 +181,66 @@ async def extract_netlist(file: UploadFile = File(...)):
             return {"error": f"AI_API_ERROR: Failed to validate the image with AI. Details: {str(val_e)}"}
 
         # --- STAGE 2: AI / GEMINI EXTRACTION ---
+        # Schema now includes connected_to per node so the AI fills it in
+        # as a hint; build_adjacency() will recompute it authoritatively
+        # from the connections array in Stage 3.
         json_schema = """
         {
           "nodes": [
             {
-              "id": "BATTERY_1", 
+              "id": "BATTERY_1",
               "label": "12V Battery",
-              "coordinates_3d": {"x": 0, "y": 0, "z": 0}
+              "coordinates_3d": {"x": 0, "y": 0, "z": 0},
+              "connected_to": [
+                {
+                  "id": "FUSE_1",
+                  "wire_color": "Red",
+                  "confidence": 95
+                }
+              ]
             }
           ],
           "connections": [
-            {"source": "BATTERY_1", "target": "FUSE_1", "wire_color": "Red", "confidence": 95}
+            {
+              "source": "BATTERY_1",
+              "target": "FUSE_1",
+              "wire_color": "Red",
+              "confidence": 95
+            }
           ]
         }
         """
-        
-        # --- NEW SMART PROMPT: UNRESTRICTED SPATIAL MAPPING ---
+
         prompt_1 = f"""
         You are an expert electrical engineer and CAD spatial architect. Analyze this circuit diagram.
-        Extract a draft netlist of components and wires.
-        
+        Extract a complete netlist of ALL components and ALL wires visible in the image.
+
         CRITICAL 3D SPATIAL & PLANAR ROUTING INSTRUCTIONS:
-        You must act as a CAD routing engine and assign logical (x, y, z) coordinates to EVERY node based on the physical topology of the circuit.
-        1. You have NO scale restrictions. Use whatever large or small coordinate numbers accurately represent the relative distances between components.
-        2. Route the graph to logically reflect electrical flow. Place directly connected components adjacently.
+        Assign logical (x, y, z) coordinates to EVERY node based on the physical topology.
+        1. You have NO scale restrictions. Use whatever coordinate numbers accurately represent
+           the relative distances between components.
+        2. Route the graph to reflect electrical flow. Place directly connected components adjacently.
         3. The main power source goes near the origin (0, 0, 0).
-        4. Spread out targets cleanly across the X and Z axes. 
-        5. Use the Y-axis (height) specifically to separate overlapping wire layers.
-        
-        You MUST return ONLY valid JSON matching this schema: {json_schema}
-        Do not add any formatting, markdown, or conversational text.
+        4. Spread components cleanly across the X and Z axes.
+        5. Use the Y-axis to separate overlapping wire layers.
+
+        ADJACENCY INSTRUCTIONS — connected_to field (REQUIRED on every node):
+        For every node, list ALL components that are directly connected to it by a wire.
+        - "id"         : exact id of the neighbouring component
+        - "wire_color" : colour of the wire on that specific connection
+        - "confidence" : your confidence (0-100) that this connection exists
+        Rules:
+        • Do NOT leave connected_to empty if the component has any connections.
+        • Every pair (A→B) in "connections" MUST also appear as B in A's connected_to,
+          and A in B's connected_to.
+        • A component with no connections at all may have an empty connected_to array.
+
+        You MUST return ONLY valid JSON matching this schema exactly: {json_schema}
+        Do not include any markdown, code fences, or explanatory text — raw JSON only.
         """
         
         try:
-            print("Running Stage 2: Initial Extraction with Unrestricted 3D Mapping...")
+            print("Running Stage 2: Extraction with Adjacency Mapping...")
             response_1 = model.generate_content([clean_image, prompt_1])
         except Exception as ai_e:
             print(f"Gemini API Error: {ai_e}")
@@ -173,10 +249,18 @@ async def extract_netlist(file: UploadFile = File(...)):
                 return {"error": "AI_QUOTA_ERROR: Google Gemini rate limit exceeded. Please wait 60 seconds and try again."}
             return {"error": f"AI_API_ERROR: Failed to communicate with Google Gemini. Details: {str(ai_e)}"}
 
-        # --- STAGE 3: JSON PARSING ---
+        # --- STAGE 3: JSON PARSING + SERVER-SIDE ADJACENCY ENRICHMENT ---
         try:
             draft_json_text = extract_json_from_text(response_1.text)
-            return json.loads(draft_json_text) 
+            parsed = json.loads(draft_json_text)
+
+            # Recompute connected_to from the connections array so the lists
+            # are always consistent with the edges, regardless of what the AI
+            # put in connected_to directly.
+            print("Running Stage 3: Server-side adjacency enrichment...")
+            enriched = build_adjacency(parsed)
+            return enriched
+
         except ValueError as parse_ve:
             print(f"JSON Extraction Error: {parse_ve}")
             return {"error": "AI_PARSING_ERROR: The AI failed to generate a valid schematic layout. Please try extracting again."}
@@ -185,7 +269,6 @@ async def extract_netlist(file: UploadFile = File(...)):
             return {"error": "AI_PARSING_ERROR: The AI generated malformed JSON data. Please try extracting again."}
 
     except Exception as e:
-        # --- ABSOLUTE FALLBACK ---
         print(f"System Error: {e}")
         return {"error": f"SYSTEM_ERROR: An unexpected backend error occurred: {str(e)}"}
 
