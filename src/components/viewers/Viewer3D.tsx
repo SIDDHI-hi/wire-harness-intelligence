@@ -1,11 +1,11 @@
-import React, { useMemo, useState, useRef } from 'react';
+import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Text, Line, TransformControls, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { useStore } from '../../store/useStore';
 
 const THEME = {
-  bg: '#cce2f8',
+  bg: '#F8F9FA',
   edge: '#CBD5E1',
   text: '#334155',
   accent: '#0284C7',
@@ -650,6 +650,10 @@ const DraggableNode = ({
 export const Viewer3D: React.FC = () => {
   const { data, selectedItem, setSelectedItem, updateNodePosition3D, saveHistory } = useStore();
   const [orbitEnabled, setOrbitEnabled] = useState(true);
+  const [hideOthers, setHideOthers] = useState(false);
+
+  // Reset isolation whenever selection changes
+  useEffect(() => { setHideOthers(false); }, [selectedItem?.id]);
 
   if (!data) return (
     <div className="w-full h-full flex items-center justify-center text-[#0284C7] bg-[#F8F9FA]">
@@ -710,6 +714,26 @@ export const Viewer3D: React.FC = () => {
     return [...seen];
   }, [safeNodes]);
 
+  // ── Isolation: build the visible-node set when "hide others" is active ──────
+  const { visibleNodeIds, visibleWireIndices } = useMemo(() => {
+    if (!hideOthers || selectedItem?.type !== 'node') {
+      return { visibleNodeIds: null, visibleWireIndices: null };
+    }
+    const selId = selectedItem.id;
+    const connectedNodeIds = new Set<string>([selId]);
+    const wireIndices = new Set<number>();
+    rawWires.forEach((wire: any, i: number) => {
+      if (wire.source === selId || wire.target === selId) {
+        connectedNodeIds.add(wire.source);
+        connectedNodeIds.add(wire.target);
+        wireIndices.add(i);
+      }
+    });
+    return { visibleNodeIds: connectedNodeIds, visibleWireIndices: wireIndices };
+  }, [hideOthers, selectedItem, rawWires]);
+
+  const canIsolate = selectedItem?.type === 'node';
+
   return (
     <div className="w-full h-full bg-[#F8F9FA] relative">
 
@@ -717,11 +741,11 @@ export const Viewer3D: React.FC = () => {
       <div
         className="absolute top-3 right-3 z-10 rounded-lg p-2.5 text-xs shadow border"
         style={{
-          background: 'rgba(211, 211, 211, 0.92)',
+          background: 'rgba(255,255,255,0.92)',
           backdropFilter: 'blur(6px)',
           borderColor: '#E2E8F0',
           minWidth: 130,
-          maxWidth: 160,    
+          maxWidth: 160,
         }}
       >
         <div style={{ fontWeight: 600, color: '#374151', marginBottom: 6, fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -736,6 +760,68 @@ export const Viewer3D: React.FC = () => {
             </div>
           );
         })}
+
+        {/* ── Hide Others button ── */}
+        <div style={{ marginTop: 10, borderTop: '1px solid #E2E8F0', paddingTop: 10 }}>
+          <button
+            onClick={() => {
+              if (!canIsolate) return;
+              setHideOthers((prev) => !prev);
+            }}
+            disabled={!canIsolate}
+            title={canIsolate ? (hideOthers ? 'Show all components' : 'Hide unconnected components') : 'Select a component first'}
+            style={{
+              width: '100%',
+              padding: '5px 8px',
+              borderRadius: 6,
+              border: 'none',
+              cursor: canIsolate ? 'pointer' : 'not-allowed',
+              fontSize: 11,
+              fontWeight: 600,
+              letterSpacing: '0.03em',
+              transition: 'background 0.15s, color 0.15s',
+              background: hideOthers
+                ? '#0284C7'
+                : canIsolate
+                  ? '#EFF6FF'
+                  : '#F1F5F9',
+              color: hideOthers
+                ? '#FFFFFF'
+                : canIsolate
+                  ? '#1D4ED8'
+                  : '#94A3B8',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 5,
+            }}
+          >
+            {/* Eye icon */}
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
+              {hideOthers ? (
+                /* eye-off */
+                <>
+                  <path d="M2 2l12 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                  <path d="M6.5 6.6A3 3 0 0 0 9.4 9.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                  <path d="M4.2 4.3C2.9 5.2 1.8 6.5 1 8c1.5 3 4 5 7 5 1.3 0 2.5-.4 3.6-1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                  <path d="M8 3c3 0 5.5 2 7 5-.4.8-1 1.7-1.7 2.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                </>
+              ) : (
+                /* eye */
+                <>
+                  <ellipse cx="8" cy="8" rx="7" ry="5" stroke="currentColor" strokeWidth="1.6"/>
+                  <circle cx="8" cy="8" r="2.2" stroke="currentColor" strokeWidth="1.6"/>
+                </>
+              )}
+            </svg>
+            {hideOthers ? 'Show All' : 'Hide Others'}
+          </button>
+          {!canIsolate && (
+            <div style={{ marginTop: 4, fontSize: 10, color: '#94A3B8', textAlign: 'center' }}>
+              Select a component first
+            </div>
+          )}
+        </div>
       </div>
 
       <Canvas
@@ -750,6 +836,9 @@ export const Viewer3D: React.FC = () => {
 
         {/* Wires */}
         {rawWires.map((wire: any, index: number) => {
+          // Isolation: skip wires not in the focused set
+          if (visibleWireIndices && !visibleWireIndices.has(index)) return null;
+
           const s = safeNodes.find((c: any) => c.id === wire.source);
           const t = safeNodes.find((c: any) => c.id === wire.target);
           if (!s || !t) return null;
@@ -770,7 +859,9 @@ export const Viewer3D: React.FC = () => {
         })}
 
         {/* Nodes */}
-        {safeNodes.map((node: any) => (
+        {safeNodes
+          .filter((node: any) => !visibleNodeIds || visibleNodeIds.has(node.id))
+          .map((node: any) => (
           <DraggableNode
             key={node.id}
             node={node}
