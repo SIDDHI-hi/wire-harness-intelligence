@@ -1,7 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Upload, FileDown, AlertCircle, Timer, TerminalSquare } from 'lucide-react';
+import { Upload, AlertCircle, Timer, TerminalSquare, Cpu, Image as ImageIcon, ServerCrash } from 'lucide-react';
 import { useStore } from '../../store/useStore';
+
+// --- NEW: Define a type for our logs so they remember their specific timestamp ---
+type LogEntry = {
+  time: string;
+  text: string;
+};
 
 export const UploadZone = () => {
   const { setAppState, setData } = useStore();
@@ -11,7 +17,7 @@ export const UploadZone = () => {
   
   // Real-time tracking states
   const [elapsedTime, setElapsedTime] = useState("0.00");
-  const [logs, setLogs] = useState<string[]>([]);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const timerIntervalRef = useRef<number | null>(null);
@@ -30,7 +36,9 @@ export const UploadZone = () => {
 
   const addLog = (message: string, delay: number) => {
     const timeoutId = window.setTimeout(() => {
-      setLogs((prev) => [...prev, message]);
+      // Calculate the exact time this log fired based on its delay
+      const timeStr = (delay / 1000).toFixed(2);
+      setLogs((prev) => [...prev, { time: timeStr, text: message }]);
     }, delay);
     logTimeoutsRef.current.push(timeoutId);
   };
@@ -40,14 +48,14 @@ export const UploadZone = () => {
     
     const validTypes = ['image/jpeg', 'image/png', 'application/pdf', 'image/svg+xml'];
     if (!validTypes.includes(file.type)) {
-      setError("INVALID FORMAT: Please upload a JPG, PNG, PDF, or SVG file.");
+      setError("FORMAT_ERROR: Please upload a valid JPG, PNG, PDF, or SVG file.");
       return;
     }
 
     // Reset UI for new upload
     setError(null);
     setIsProcessing(true);
-    setLogs(["[SYSTEM] Initializing extraction sequence..."]);
+    setLogs([{ time: "0.00", text: "[SYSTEM] Initializing extraction sequence..." }]);
     setElapsedTime("0.00");
     clearAllTimers();
 
@@ -79,16 +87,18 @@ export const UploadZone = () => {
       
       if (!uploadRes.ok) {
         const errorData = await uploadRes.json().catch(() => null);
-        throw new Error(errorData?.detail || "Vision analysis failed");
+        throw new Error(errorData?.detail || "SYSTEM_ERROR: Vision analysis failed unexpectedly.");
       }
 
       const result = await uploadRes.json();
 
+      // Catch the explicit errors returned by our updated Python backend
       if (result.error) throw new Error(result.error);
 
       // Success! Stop timers and push final log
       clearAllTimers();
-      setLogs((prev) => [...prev, "[SUCCESS] Netlist successfully compiled! Redirecting..."]);
+      const finalTime = ((Date.now() - startTime) / 1000).toFixed(2);
+      setLogs((prev) => [...prev, { time: finalTime, text: "[SUCCESS] Netlist successfully compiled! Redirecting..." }]);
       
       // Tiny delay so the user sees the success message before the screen flips
       setTimeout(() => {
@@ -99,10 +109,16 @@ export const UploadZone = () => {
     } catch (err: any) {
       console.error("Backend error:", err);
       clearAllTimers();
-      setLogs((prev) => [...prev, `[FATAL ERROR] Process terminated.`]);
-      setError(err.message === "Failed to fetch" 
-        ? "NEURAL LINK FAILURE: Ensure Python backend is running on port 8000" 
-        : `PROCESSING ERROR: ${err.message}`);
+      const failTime = ((Date.now() - startTime) / 1000).toFixed(2);
+      setLogs((prev) => [...prev, { time: failTime, text: `[FATAL ERROR] Process terminated.` }]);
+      
+      // Format the error output
+      let finalErrorMessage = err.message;
+      if (finalErrorMessage === "Failed to fetch") {
+        finalErrorMessage = "CONNECTION_ERROR: Neural Link Failure. Ensure Python backend is running on port 8000.";
+      }
+      
+      setError(finalErrorMessage);
       setIsProcessing(false);
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -116,6 +132,18 @@ export const UploadZone = () => {
       handleFileUpload(e.dataTransfer.files[0]);
     }
   };
+
+  // Helper function to split the backend error into a clean Title and Description
+  const getErrorDisplay = () => {
+    if (!error) return { title: "", detail: "" };
+    const parts = error.split(':');
+    if (parts.length > 1) {
+      return { title: parts[0].trim(), detail: parts.slice(1).join(':').trim() };
+    }
+    return { title: "PROCESSING_ERROR", detail: error };
+  };
+
+  const { title: errorTitle, detail: errorDetail } = getErrorDisplay();
 
   return (
     <div className="flex-1 w-full h-full flex flex-col items-center justify-center p-8 bg-[#050505] relative overflow-hidden font-mono">
@@ -181,9 +209,9 @@ export const UploadZone = () => {
                       key={i} 
                       initial={{ opacity: 0, x: -10 }} 
                       animate={{ opacity: 1, x: 0 }} 
-                      className={`${log.includes('SUCCESS') ? 'text-green-400 font-bold' : log.includes('ERROR') ? 'text-red-500 font-bold' : log.includes('AETHER') ? 'text-[#00f0ff]' : 'text-gray-400'}`}
+                      className={`${log.text.includes('SUCCESS') ? 'text-green-400 font-bold' : log.text.includes('ERROR') ? 'text-red-500 font-bold' : log.text.includes('AETHER') ? 'text-[#00f0ff]' : 'text-gray-400'}`}
                     >
-                      <span className="text-gray-600 mr-2">[{elapsedTime}]</span> {log}
+                      <span className="text-gray-600 mr-2">[{log.time}]</span> {log.text}
                     </motion.div>
                   ))}
                   <motion.div animate={{ opacity: [1, 0] }} transition={{ repeat: Infinity, duration: 0.8 }} className="w-2 h-3 bg-[#00f0ff] mt-2 inline-block" />
@@ -193,12 +221,23 @@ export const UploadZone = () => {
           </motion.div>
         )}
 
-        {/* ERROR STATE */}
+        {/* GRANULAR ERROR STATE */}
         {error && !isProcessing && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 flex flex-col items-center justify-center p-6 border border-red-500/30 bg-red-500/5 rounded-lg text-center">
-            <AlertCircle size={32} className="text-red-500 mb-4" />
-            <p className="text-red-500 text-sm tracking-widest font-bold mb-6">{error}</p>
-            <button onClick={() => setError(null)} className="px-6 py-2 bg-red-500/20 text-red-400 hover:bg-red-500/40 transition-colors rounded text-xs tracking-[0.2em]">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 flex flex-col items-center justify-center p-8 border border-red-500/30 bg-[#0a0a0a] rounded-lg text-center shadow-2xl relative overflow-hidden">
+            
+            {/* Subtly tint the background based on error type */}
+            <div className="absolute inset-0 bg-red-500/5 pointer-events-none"></div>
+
+            <div className="flex items-center justify-center w-16 h-16 rounded-full bg-red-500/10 mb-4 border border-red-500/20">
+              {errorTitle.includes("IMAGE") || errorTitle.includes("VALIDATION") ? <ImageIcon size={28} className="text-red-500" /> : 
+               errorTitle.includes("AI") ? <Cpu size={28} className="text-red-500" /> : 
+               <ServerCrash size={28} className="text-red-500" />}
+            </div>
+
+            <h3 className="text-red-500 text-lg tracking-[0.2em] font-bold mb-2">{errorTitle}</h3>
+            <p className="text-gray-400 text-xs tracking-wider max-w-md leading-relaxed mb-8">{errorDetail}</p>
+            
+            <button onClick={() => setError(null)} className="px-6 py-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 transition-all rounded text-xs tracking-[0.2em] font-bold">
               ACKNOWLEDGE & RESTART
             </button>
           </motion.div>

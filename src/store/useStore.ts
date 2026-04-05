@@ -21,6 +21,11 @@ interface AppState {
   data: HarnessData | any; 
   setData: (newData: HarnessData | any) => void; 
   
+  // --- NEW: HISTORY / UNDO STATE ---
+  history: any[];
+  saveHistory: () => void;
+  undo: () => void;
+
   // --- DATABASE & SESSION ACTIONS ---
   projects: any[];
   fetchProjects: () => Promise<void>;
@@ -46,19 +51,18 @@ export const useStore = create<AppState>((set, get) => ({
   setSelectedItem: (item) => set({ selectedItem: item }),
   
   updateNodePosition: (id, x, y) => set((state) => {
-    if (state.data?.connectors) {
-      const updated = state.data.connectors.map((c: any) => 
+    let newData = { ...state.data };
+    if (newData?.connectors) {
+      newData.connectors = newData.connectors.map((c: any) => 
         c.id === id ? { ...c, x, y } : c
       );
-      return { data: { ...state.data, connectors: updated } };
     }
-    if (state.data?.nodes) {
-      const updated = state.data.nodes.map((n: any) => 
+    if (newData?.nodes) {
+      newData.nodes = newData.nodes.map((n: any) => 
         n.id === id ? { ...n, x, y } : n
       );
-      return { data: { ...state.data, nodes: updated } };
     }
-    return state;
+    return { data: newData };
   }),
 
   // --- NEW: Handle saving 3D coordinates when dragging finishes ---
@@ -81,6 +85,26 @@ export const useStore = create<AppState>((set, get) => ({
 
   data: mockHarnessData, 
   setData: (newData) => set({ data: newData }),
+
+  // --- NEW: HISTORY ACTIONS ---
+  history: [],
+  saveHistory: () => {
+    const { data, history } = get();
+    if (data) {
+      // Deep clone the current data state and push to history stack (max 30 steps to save memory)
+      const newHistory = [...history, JSON.parse(JSON.stringify(data))].slice(-30);
+      set({ history: newHistory });
+    }
+  },
+  undo: () => {
+    const { history } = get();
+    if (history.length > 0) {
+      // Pop the last state off the stack and apply it
+      const previousData = history[history.length - 1];
+      const newHistory = history.slice(0, -1);
+      set({ data: previousData, history: newHistory });
+    }
+  },
 
   // --- DATABASE IMPLEMENTATIONS ---
   projects: [],
@@ -120,7 +144,8 @@ export const useStore = create<AppState>((set, get) => ({
     appState: 'upload',
     viewMode: 'netlist', // Reset the view mode when starting over
     data: null,
-    selectedItem: null
+    selectedItem: null,
+    history: [] // Reset history on new session
   }),
 
   compareMode: false,

@@ -102,10 +102,35 @@ async def get_projects():
 @app.post("/api/extract")
 async def extract_netlist(file: UploadFile = File(...)):
     try:
-        raw_bytes = await file.read()
-        png_bytes = convert_to_png(raw_bytes, file.filename)
-        clean_image = preprocess_image_for_ai(png_bytes)
+        # --- STAGE 1: IMAGE PROCESSING ---
+        try:
+            raw_bytes = await file.read()
+            png_bytes = convert_to_png(raw_bytes, file.filename)
+            clean_image = preprocess_image_for_ai(png_bytes)
+        except ValueError as ve:
+            print(f"OpenCV Error: {ve}")
+            return {"error": f"IMAGE_ERROR: The uploaded file could not be read. Details: {str(ve)}"}
+        except Exception as img_e:
+            print(f"Format Error: {img_e}")
+            return {"error": "IMAGE_ERROR: Failed to process the image format. Please ensure it is a valid JPG, PNG, PDF, or SVG."}
         
+        # --- STAGE 1.5: THE GATEKEEPER (IMAGE VALIDATION) ---
+        print("Running Stage 1.5: Validating Image Type...")
+        try:
+            validation_prompt = """
+            Look at this image. Is it an electrical schematic, wire harness diagram, or circuit diagram?
+            Answer strictly with a single word: YES or NO.
+            """
+            validation_response = model.generate_content([clean_image, validation_prompt])
+            
+            # If the AI says NO, we block it and return a custom error
+            if "NO" in validation_response.text.upper():
+                return {"error": "VALIDATION_REJECTED: The uploaded image does not appear to be a wire harness or electrical schematic. Please upload a valid circuit diagram."}
+        except Exception as val_e:
+            print(f"Validation Error: {val_e}")
+            return {"error": f"AI_API_ERROR: Failed to validate the image with AI. Details: {str(val_e)}"}
+
+        # --- STAGE 2: AI / GEMINI EXTRACTION ---
         json_schema = """
         {
           "nodes": [
@@ -121,30 +146,48 @@ async def extract_netlist(file: UploadFile = File(...)):
         }
         """
         
-        # --- NEW ENTERPRISE SPATIAL PROMPT ---
+        # --- NEW SMART PROMPT: UNRESTRICTED SPATIAL MAPPING ---
         prompt_1 = f"""
         You are an expert electrical engineer and CAD spatial architect. Analyze this circuit diagram.
         Extract a draft netlist of components and wires.
         
         CRITICAL 3D SPATIAL & PLANAR ROUTING INSTRUCTIONS:
-        You must act as a CAD routing engine and assign (x, y, z) coordinates to EVERY node to prevent ANY overlap.
-        1. Use a WIDE GRID layout to space components massively far apart (e.g., use large increments like x: 500, z: 1000).
-        2. Route the graph to MINIMIZE WIRE CROSSINGS. Place directly connected components adjacent to each other.
-        3. The main power source goes at (0, 0, 0).
-        4. Spread out targets across the X and Z axes. 
-        5. Use the Y-axis (height) specifically to separate overlapping wire layers ONLY if a crossing is unavoidable.
+        You must act as a CAD routing engine and assign logical (x, y, z) coordinates to EVERY node based on the physical topology of the circuit.
+        1. You have NO scale restrictions. Use whatever large or small coordinate numbers accurately represent the relative distances between components.
+        2. Route the graph to logically reflect electrical flow. Place directly connected components adjacently.
+        3. The main power source goes near the origin (0, 0, 0).
+        4. Spread out targets cleanly across the X and Z axes. 
+        5. Use the Y-axis (height) specifically to separate overlapping wire layers.
         
         You MUST return ONLY valid JSON matching this schema: {json_schema}
         Do not add any formatting, markdown, or conversational text.
         """
         
-        response_1 = model.generate_content([clean_image, prompt_1])
-        draft_json_text = extract_json_from_text(response_1.text)
-        
-        return json.loads(draft_json_text) 
+        try:
+            print("Running Stage 2: Initial Extraction with Unrestricted 3D Mapping...")
+            response_1 = model.generate_content([clean_image, prompt_1])
+        except Exception as ai_e:
+            print(f"Gemini API Error: {ai_e}")
+            error_str = str(ai_e).lower()
+            if "429" in error_str or "quota" in error_str:
+                return {"error": "AI_QUOTA_ERROR: Google Gemini rate limit exceeded. Please wait 60 seconds and try again."}
+            return {"error": f"AI_API_ERROR: Failed to communicate with Google Gemini. Details: {str(ai_e)}"}
+
+        # --- STAGE 3: JSON PARSING ---
+        try:
+            draft_json_text = extract_json_from_text(response_1.text)
+            return json.loads(draft_json_text) 
+        except ValueError as parse_ve:
+            print(f"JSON Extraction Error: {parse_ve}")
+            return {"error": "AI_PARSING_ERROR: The AI failed to generate a valid schematic layout. Please try extracting again."}
+        except json.JSONDecodeError as json_e:
+            print(f"JSON Decode Error: {json_e}")
+            return {"error": "AI_PARSING_ERROR: The AI generated malformed JSON data. Please try extracting again."}
 
     except Exception as e:
-        return {"error": f"Failed to process file: {str(e)}"}
+        # --- ABSOLUTE FALLBACK ---
+        print(f"System Error: {e}")
+        return {"error": f"SYSTEM_ERROR: An unexpected backend error occurred: {str(e)}"}
 
 if __name__ == "__main__":
     import uvicorn

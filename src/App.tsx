@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from './components/layout/Sidebar';
 import { Viewer2D } from './components/viewers/Viewer2D';
@@ -18,11 +18,11 @@ const NetlistTable = () => {
   const rawWires = data?.connections || data?.wires || [];
 
   return (
-    <div className="w-full h-full p-6 overflow-auto bg-[#050505] font-mono text-[11px] text-gray-300 flex flex-col gap-8 pb-20">
+    <div className="absolute inset-0 overflow-y-auto overflow-x-hidden bg-[#050505] p-6 pt-14 font-mono text-[11px] text-gray-300 flex flex-col gap-8 pb-20">
       
       {/* NODES TABLE */}
-      <div className="bg-[#0A0A0A] border border-white/10 rounded-lg overflow-hidden shadow-xl">
-        <div className="p-3 bg-[#00E5FF]/10 border-b border-[#00E5FF]/20 flex justify-between items-center">
+      <div className="bg-[#0A0A0A] border border-white/10 rounded-lg overflow-hidden shadow-xl shrink-0">
+        <div className="p-3 bg-[#00E5FF]/10 border-b border-[#00E5FF]/20 flex justify-between items-center sticky top-0 z-10 backdrop-blur-md">
           <h4 className="text-[#00E5FF] font-bold tracking-widest uppercase">Nodes / Components</h4>
           <span className="bg-[#00E5FF]/20 text-[#00E5FF] px-2 py-0.5 rounded text-[9px]">{rawNodes.length} Total</span>
         </div>
@@ -49,8 +49,8 @@ const NetlistTable = () => {
       </div>
 
       {/* CONNECTIONS TABLE */}
-      <div className="bg-[#0A0A0A] border border-white/10 rounded-lg overflow-hidden shadow-xl">
-        <div className="p-3 bg-green-500/10 border-b border-green-500/20 flex justify-between items-center">
+      <div className="bg-[#0A0A0A] border border-white/10 rounded-lg overflow-hidden shadow-xl shrink-0">
+        <div className="p-3 bg-green-500/10 border-b border-green-500/20 flex justify-between items-center sticky top-0 z-10 backdrop-blur-md">
           <h4 className="text-green-400 font-bold tracking-widest uppercase">Wire Connections</h4>
           <span className="bg-green-500/20 text-green-400 px-2 py-0.5 rounded text-[9px]">{rawWires.length} Total</span>
         </div>
@@ -88,9 +88,22 @@ const NetlistTable = () => {
 };
 
 function App() {
-  const { appState, setAppState, viewMode } = useStore();
+  const { appState, setAppState, viewMode, undo } = useStore();
   
   const [activeTab, setActiveTab] = useState<'inspector' | 'accuracy' | 'export'>('inspector');
+
+  // --- NEW: GLOBAL CTRL+Z LISTENER ---
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Supports both Windows (Ctrl) and Mac (Cmd)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault(); // Prevents browser default undo behavior
+        undo();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [undo]);
 
   return (
     <div className="flex h-screen w-full bg-[#050505] text-gray-200 overflow-hidden font-sans selection:bg-[#00f0ff]/30">
@@ -112,7 +125,7 @@ function App() {
               
               {/* LEFT: Massive Interactive Canvas (70%) */}
               <div className="flex-[7] min-w-0 bg-[#0a0a0a] rounded-lg border border-white/10 overflow-hidden relative shadow-2xl flex flex-col">
-                  <div className="absolute top-0 left-0 w-full p-3 z-10 bg-gradient-to-b from-black/80 to-transparent pointer-events-none flex justify-between items-center">
+                  <div className="absolute top-0 left-0 w-full p-3 z-20 bg-gradient-to-b from-black/90 to-transparent pointer-events-none flex justify-between items-center">
                     <h2 className="font-semibold text-[10px] tracking-[0.2em] text-[#00f0ff] uppercase font-mono">
                       {viewMode === 'netlist' && 'RAW NETLIST DATA'}
                       {viewMode === 'viewer2d' && '2D SCHEMATIC CANVAS'}
@@ -123,7 +136,7 @@ function App() {
                   </div>
                   
                   {/* --- THE TRAFFIC COP --- */}
-                  <div className="flex-1 w-full h-full">
+                  <div className="flex-1 w-full relative min-h-0 overflow-hidden">
                     {viewMode === 'netlist' && <NetlistTable />}
                     {viewMode === 'viewer2d' && <Viewer2D />}
                     {viewMode === 'viewer3d' && <Viewer3D />}
