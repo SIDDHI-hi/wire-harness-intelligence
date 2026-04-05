@@ -2,7 +2,7 @@
 // ProcessingStatus.tsx — Phase-by-phase progress indicator
 // Shows pipeline progress with animated phase labels
 // ===================================================================
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Cpu, Eye, Type, GitBranch, Table2, CheckCircle2, Loader2 } from 'lucide-react';
 import type { ProcessingPhase } from '../../mockData';

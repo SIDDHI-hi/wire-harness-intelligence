@@ -5,16 +5,15 @@
 // current netlist data using Three.js procedural generation.
 // Supports: model-viewer WebXR, Scene Viewer, Quick Look fallback.
 // ===================================================================
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  X, Smartphone, Download, RotateCcw, Info, Loader2,
+  X, Smartphone, Download, RotateCcw, Info,
   Sparkles, CheckCircle2, Box as BoxIcon, Zap,
 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { generateHarnessGLB, downloadGLB } from '../../utils/glbGenerator';
 
-// Import model-viewer web component
 import '@google/model-viewer';
 
 export const ARViewer: React.FC = () => {
@@ -25,7 +24,6 @@ export const ARViewer: React.FC = () => {
     glbStats, setGlbStats,
     isGeneratingGLB, setIsGeneratingGLB,
   } = useStore();
-  const [isModelLoaded, setIsModelLoaded] = useState(false);
   const modelViewerRef = useRef<HTMLElement>(null);
 
   // ── Auto-generate GLB when AR viewer opens (or data changes) ──
@@ -33,7 +31,7 @@ export const ARViewer: React.FC = () => {
     if (isGeneratingGLB) return;
 
     setIsGeneratingGLB(true);
-    setIsModelLoaded(false);
+    setIsGeneratingGLB(true);
 
     // Revoke old blob URL to prevent memory leaks
     if (glbBlobUrl) {
@@ -158,6 +156,7 @@ export const ARViewer: React.FC = () => {
           {/* State: Model Ready — show in model-viewer */}
           {glbBlobUrl && !isGeneratingGLB && (
             <>
+              {/* @ts-ignore: Web Component */}
               <model-viewer
                 ref={modelViewerRef}
                 src={glbBlobUrl}
@@ -193,6 +192,7 @@ export const ARViewer: React.FC = () => {
                   <Smartphone size={16} className="inline mr-2" />
                   View in AR
                 </button>
+              {/* @ts-ignore: Web Component */}
               </model-viewer>
 
               {/* Stats overlay (bottom-left) */}
