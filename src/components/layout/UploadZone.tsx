@@ -1,111 +1,156 @@
 // ===================================================================
 // UploadZone.tsx — Enhanced drag-and-drop upload with pipeline integration
-// Supports real backend pipeline OR demo mode with mock data
-// Shows ProcessingStatus during pipeline execution
+// Includes AETHER terminal loading sequence
 // ===================================================================
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Upload, FileDown, AlertCircle, Check, Sparkles, FileImage, FilePlus2 } from 'lucide-react';
+import { Upload, AlertCircle, Timer, TerminalSquare, Sparkles } from 'lucide-react';
 import { useStore } from '../../store/useStore';
-import { ProcessingStatus } from '../panels/ProcessingStatus';
 import { mockNetlistData, mockHarnessData } from '../../mockData';
-import type { ProcessingPhase, DiagramResponse } from '../../mockData';
-
-// ⚠️ PLACEHOLDER: Replace with your backend URL
-const API_BASE_URL = 'http://localhost:8000';
 
 export const UploadZone: React.FC = () => {
   const {
     setAppState, setData, setNetlistRows, setJobId,
-    setProcessingPhase, setProcessingTimeMs, processingPhase,
-    setError,
+    setProcessingPhase, setProcessingTimeMs
   } = useStore();
 
   const [isDragging, setIsDragging] = useState(false);
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [localError, setLocalError] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  
+  // Real-time tracking states
+  const [elapsedTime, setElapsedTime] = useState("0.00");
+  const [logs, setLogs] = useState<string[]>([]);
+  
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const timerIntervalRef = useRef<number | null>(null);
+  const logTimeoutsRef = useRef<number[]>([]);
 
-  const isProcessing = processingPhase !== 'idle' && processingPhase !== 'error' && processingPhase !== 'complete';
+  // Cleanup timers if component unmounts
+  useEffect(() => {
+    return () => clearAllTimers();
+  }, []);
+
+  const clearAllTimers = () => {
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+    logTimeoutsRef.current.forEach(clearTimeout);
+    logTimeoutsRef.current = [];
+  };
+
+  const addLog = (message: string, delay: number) => {
+    const timeoutId = window.setTimeout(() => {
+      setLogs((prev) => [...prev, message]);
+    }, delay);
+    logTimeoutsRef.current.push(timeoutId);
+  };
 
   // ── Simulate Pipeline Phases (demo mode) ──
   const simulatePipeline = useCallback(async () => {
-    const phases: ProcessingPhase[] = ['uploading', 'phase1', 'phase2', 'phase3', 'phase4', 'phase5', 'complete'];
-    const delays = [400, 800, 1200, 1000, 1500, 600, 0];
+    setIsProcessing(true);
+    setError(null);
+    setLogs(["[SYSTEM] Run Demo Mode..."]);
+    setElapsedTime("0.00");
+    clearAllTimers();
 
-    for (let i = 0; i < phases.length; i++) {
-      setProcessingPhase(phases[i]);
-      if (delays[i] > 0) {
-        await new Promise(r => setTimeout(r, delays[i]));
-      }
-    }
+    const startTime = Date.now();
+    timerIntervalRef.current = window.setInterval(() => {
+      setElapsedTime(((Date.now() - startTime) / 1000).toFixed(2));
+    }, 50);
 
-    // Load mock data
+    addLog("[AETHER AI] Booting Demo Sequence...", 400);
+    addLog("[AETHER AI] Analyzing spatial component coordinates...", 1500);
+    addLog("[SUCCESS] Netlist compiled! Redirecting...", 3000);
+
+    await new Promise(r => setTimeout(r, 3500));
+    
+    clearAllTimers();
     setNetlistRows(mockNetlistData);
     setData(mockHarnessData);
     setJobId('demo_' + Date.now());
-    setProcessingTimeMs(5500);
+    setProcessingTimeMs(3500);
     setAppState('dashboard');
-  }, [setProcessingPhase, setNetlistRows, setData, setJobId, setProcessingTimeMs, setAppState]);
+  }, [setNetlistRows, setData, setJobId, setProcessingTimeMs, setAppState]);
 
-  // ── Real Pipeline Upload ──
   const handleFileUpload = useCallback(async (file: File) => {
     if (!file) return;
-
-    // Validate file type
-    const validTypes = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg', 'image/tiff', 'image/bmp'];
+    
+    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf', 'image/svg+xml', 'image/bmp', 'image/tiff'];
     if (!validTypes.includes(file.type)) {
-      setLocalError(`Invalid file type: ${file.type}. Accepted: PDF, PNG, JPEG, TIFF, BMP`);
+      setError("INVALID FORMAT: Please upload a JPG, PNG, PDF, or SVG file.");
       return;
     }
 
-    // Validate file size (50MB max)
     if (file.size > 50 * 1024 * 1024) {
-      setLocalError(`File too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Maximum: 50MB`);
+      setError(`File too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Maximum: 50MB`);
       return;
     }
 
-    setLocalError(null);
-    setUploadedFile(file);
-    setProcessingPhase('uploading');
+    // Reset UI for new upload
+    setError(null);
+    setIsProcessing(true);
+    setLogs(["[SYSTEM] Initializing extraction sequence..."]);
+    setElapsedTime("0.00");
+    clearAllTimers();
+
+    // Start Live Stopwatch (Updates every 50ms for a smooth counter)
+    const startTime = Date.now();
+    timerIntervalRef.current = window.setInterval(() => {
+      setElapsedTime(((Date.now() - startTime) / 1000).toFixed(2));
+    }, 50);
 
     try {
-      // Try real backend first
+      addLog(`[INGEST] Uploaded ${file.name} (${(file.size / 1024).toFixed(1)} KB)`, 200);
+      addLog("[OPENCV] Normalizing document format...", 800);
+      addLog("[OPENCV] Applying Gaussian blur & Adaptive Thresholding...", 1800);
+      addLog("[OPENCV] Binarization complete. Extracting topological map...", 3000);
+      addLog("[AETHER AI] Booting Gemini Vision-Language model...", 4200);
+      addLog("[AETHER AI] Analyzing spatial component coordinates...", 5500);
+      addLog("[AETHER AI] Tracing electrical wire paths...", 7000);
+      addLog("[SYSTEM] Parsing final neural confidence scores...", 8500);
+
       const formData = new FormData();
       formData.append('file', file);
 
-      const response = await fetch(`${API_BASE_URL}/api/v1/process-diagram`, {
-        method: 'POST',
+      // Try hitting FastAPI backend
+      const uploadRes = await fetch("http://localhost:8000/api/extract", {
+        method: "POST",
         body: formData,
       });
-
-      if (!response.ok) {
-        throw new Error(`Server error: ${response.status}`);
+      
+      if (!uploadRes.ok) {
+        const errorData = await uploadRes.json().catch(() => null);
+        throw new Error(errorData?.detail || "Vision analysis failed");
       }
 
-      const data: DiagramResponse = await response.json();
+      const result = await uploadRes.json();
+      if (result.error) throw new Error(result.error);
 
-      // Update store with real data
-      setProcessingPhase('complete');
-      setNetlistRows(data.netlist);
-      setData({
-        connectors: data.connectors,
-        wires: data.wires,
-        diff_state: data.diff_state,
-        risk_score: data.risk_score,
-      });
-      setJobId(data.job_id);
-      setProcessingTimeMs(data.processing_time_ms);
+      clearAllTimers();
+      setLogs((prev) => [...prev, "[SUCCESS] Netlist successfully compiled! Redirecting..."]);
+      
+      setTimeout(() => {
+        setData(result);
+        if (result.wires || result.connections) {
+           setNetlistRows(result.wires || result.connections || []);
+        }
+        setAppState('dashboard');
+      }, 800);
 
-      // Transition to dashboard after brief delay
-      setTimeout(() => setAppState('dashboard'), 500);
-
-    } catch (err) {
-      console.warn('Backend unavailable, falling back to demo mode:', err);
-      // Fallback: Run demo pipeline simulation
-      await simulatePipeline();
+    } catch (err: any) {
+      console.warn("Backend error:", err);
+      clearAllTimers();
+      setLogs((prev) => [...prev, `[FATAL ERROR] Process terminated.`]);
+      // If endpoint doesn't exist, simulated demo?
+      if (err.message === "Failed to fetch") {
+        setError("NEURAL LINK FAILURE: Ensure Python backend is running on port 8000. Fallback to Demo mode?");
+      } else {
+        setError(`PROCESSING ERROR: ${err.message}`);
+      }
+      setIsProcessing(false);
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
-  }, [setProcessingPhase, setNetlistRows, setData, setJobId, setProcessingTimeMs, setAppState, simulatePipeline, setError]);
+  }, [setNetlistRows, setData, setAppState]);
 
   const onDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -131,147 +176,94 @@ export const UploadZone: React.FC = () => {
           backgroundSize: '40px 40px',
         }}
       />
+      
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="z-10 text-center mb-10">
+        <h2 className="text-3xl text-white font-bold tracking-[0.4em] uppercase mb-4">Initialize Sequence</h2>
+        <p className="text-[#00f0ff]/60 tracking-widest text-xs">AWAITING LEGACY DIAGRAM FOR AI VISION EXTRACTION</p>
+      </motion.div>
 
-      {/* Radial glow */}
-      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_center,_rgba(0,240,255,0.04)_0%,_transparent_70%)]" />
-
-      <AnimatePresence mode="wait">
-        {/* ── Processing State ── */}
-        {isProcessing ? (
+      <div className="z-10 w-full max-w-4xl flex flex-col gap-4">
+        
+        {/* DRAG AND DROP ZONE */}
+        {!isProcessing && !error && (
           <motion.div
-            key="processing"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            className="z-10 flex flex-col items-center w-full max-w-3xl"
+            initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
+            onDragOver={onDragOver}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={onDrop}
+            onClick={() => fileInputRef.current?.click()}
+            className={`w-full h-64 rounded-lg border-[1px] border-dashed flex flex-col items-center justify-center transition-all cursor-pointer ${
+              isDragging ? 'border-[#00f0ff] bg-[#00f0ff]/5 shadow-[0_0_30px_rgba(0,240,255,0.1)]' : 'border-white/20 bg-white/5 hover:border-[#00f0ff]/50'
+            }`}
           >
-            {/* File info */}
-            <div className="flex items-center gap-3 mb-10 px-5 py-3 rounded-lg bg-white/[0.03] border border-white/10">
-              <FileImage size={18} className="text-cyan-400" />
-              <span className="text-sm text-gray-300 font-medium">
-                {uploadedFile?.name || 'diagram.pdf'}
-              </span>
-              <span className="text-[10px] text-gray-600">
-                ({((uploadedFile?.size || 0) / 1024).toFixed(0)} KB)
-              </span>
-            </div>
-
-            {/* Processing Status indicator */}
-            <ProcessingStatus phase={processingPhase} />
-
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.5 }}
-              className="mt-10 text-[10px] text-gray-600 tracking-[0.3em] uppercase"
-            >
-              AI Pipeline Executing • Do not close this window
-            </motion.p>
-          </motion.div>
-        ) : (
-          <motion.div
-            key="upload"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="z-10 w-full flex flex-col items-center"
-          >
-            {/* ── Header ── */}
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center mb-10"
-            >
-              <h2 className="text-3xl text-white font-bold tracking-[0.3em] uppercase mb-3">
-                Initialize Sequence
-              </h2>
-              <p className="text-[#00f0ff]/50 tracking-[0.3em] text-[10px]">
-                AWAITING BLUEPRINT INGESTION FOR DIGITAL TWIN GENERATION
-              </p>
-            </motion.div>
-
-            {/* ── Drop Zone ── */}
-            <motion.div
-              onDragOver={onDragOver}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={onDrop}
-              onClick={() => fileInputRef.current?.click()}
-              whileHover={{ borderColor: 'rgba(0, 240, 255, 0.5)' }}
-              className={`w-full max-w-4xl h-72 rounded-lg border-[1px] border-dashed flex items-center justify-center transition-all cursor-pointer relative overflow-hidden ${
-                isDragging
-                  ? 'border-[#00f0ff] bg-[#00f0ff]/[0.03] shadow-[0_0_40px_rgba(0,240,255,0.08)]'
-                  : 'border-white/15 bg-white/[0.02] hover:bg-white/[0.03]'
-              }`}
-            >
-              {/* Corner accents */}
-              <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-[#00f0ff]/30" />
-              <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-[#00f0ff]/30" />
-              <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-[#00f0ff]/30" />
-              <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-[#00f0ff]/30" />
-
-              <input
-                type="file"
-                ref={fileInputRef}
-                className="hidden"
-                accept=".pdf,.png,.jpg,.jpeg,.tiff,.bmp"
-                onChange={(e) => e.target.files?.[0] && handleFileUpload(e.target.files[0])}
-              />
-
-              <div className="flex flex-col items-center gap-5">
-                <motion.div
-                  animate={isDragging ? { scale: 1.1, y: -5 } : { scale: 1, y: 0 }}
-                  className={`w-16 h-16 rounded-2xl flex items-center justify-center ${
-                    isDragging ? 'bg-[#00f0ff]/10' : 'bg-white/[0.03]'
-                  } border border-white/10`}
-                >
-                  <Upload size={28} className={isDragging ? 'text-[#00f0ff]' : 'text-white/30'} />
-                </motion.div>
-
-                <div className="text-center">
-                  <h3 className="text-base font-bold text-white mb-2 tracking-[0.2em]">
-                    DEPLOY 2D HARNESS DRAWING
-                  </h3>
-                  <p className="text-[10px] text-white/30 tracking-[0.3em]">
-                    DRAG & DROP OR CLICK TO BROWSE
-                  </p>
-                  <p className="text-[9px] text-gray-600 mt-3 tracking-widest">
-                    PDF • PNG • JPEG • TIFF • BMP — MAX 50MB
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* ── Demo Button ── */}
-            <motion.button
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-              onClick={simulatePipeline}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className="mt-8 flex items-center gap-3 px-6 py-3 bg-neon-amber/[0.06] border border-neon-amber/20 rounded-lg text-neon-amber text-xs font-medium tracking-[0.15em] uppercase hover:bg-neon-amber/[0.1] hover:border-neon-amber/30 hover:shadow-[0_0_25px_rgba(245,158,11,0.12)] transition-all"
-            >
-              <Sparkles size={14} />
-              Run Demo with Sample Data
-            </motion.button>
-
-            {/* ── Error Display ── */}
-            <AnimatePresence>
-              {localError && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -5 }}
-                  className="mt-6 flex items-center gap-2 text-red-400 text-xs tracking-widest bg-red-500/5 px-5 py-3 border border-red-500/15 rounded-lg"
-                >
-                  <AlertCircle size={14} />
-                  {localError}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <input 
+              type="file" 
+              accept=".jpg,.jpeg,.png,.pdf,.svg,.tiff,.bmp" 
+              ref={fileInputRef} 
+              className="hidden" 
+              onChange={(e) => e.target.files && handleFileUpload(e.target.files[0])} 
+            />
+            <Upload size={48} className={`mb-6 ${isDragging ? 'text-[#00f0ff]' : 'text-white/40'}`} />
+            <h3 className="text-lg font-bold text-white mb-2 tracking-[0.2em]">UPLOAD SCHEMATIC DATA</h3>
+            <p className="text-[10px] text-white/40 tracking-[0.3em]">DRAG & DROP (JPG, PNG, PDF, SVG)</p>
           </motion.div>
         )}
-      </AnimatePresence>
+
+        {/* PROCESSING TERMINAL ZONE */}
+        {isProcessing && (
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="w-full bg-[#0a0a0a] border border-[#00f0ff]/30 rounded-lg shadow-[0_0_40px_rgba(0,240,255,0.1)] overflow-hidden flex flex-col h-80">
+            
+            {/* Terminal Header */}
+            <div className="flex items-center justify-between px-4 py-3 bg-[#00f0ff]/10 border-b border-[#00f0ff]/20">
+              <div className="flex items-center gap-2 text-[#00f0ff]">
+                <TerminalSquare size={16} />
+                <span className="text-xs font-bold tracking-[0.2em]">AETHER PIPELINE ACTIVE</span>
+              </div>
+              <div className="flex items-center gap-2 text-white">
+                <Timer size={16} className={isProcessing ? "animate-pulse text-[#00f0ff]" : ""} />
+                <span className="text-sm font-bold tracking-widest w-16 text-right">{elapsedTime}s</span>
+              </div>
+            </div>
+
+            {/* Terminal Logs */}
+            <div className="flex-1 p-4 overflow-y-auto font-mono text-[11px] leading-relaxed flex flex-col justify-end">
+              <div className="space-y-2 flex flex-col justify-end min-h-full">
+                <AnimatePresence>
+                  {logs.map((log, i) => (
+                    <motion.div 
+                      key={i} 
+                      initial={{ opacity: 0, x: -10 }} 
+                      animate={{ opacity: 1, x: 0 }} 
+                      className={`${log.includes('SUCCESS') ? 'text-green-400 font-bold' : log.includes('ERROR') ? 'text-red-500 font-bold' : log.includes('AETHER') ? 'text-[#00f0ff]' : 'text-gray-400'}`}
+                    >
+                      <span className="text-gray-600 mr-2">[{elapsedTime}]</span> {log}
+                    </motion.div>
+                  ))}
+                  <motion.div animate={{ opacity: [1, 0] }} transition={{ repeat: Infinity, duration: 0.8 }} className="w-2 h-3 bg-[#00f0ff] mt-2 inline-block" />
+                </AnimatePresence>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* ERROR STATE */}
+        {error && !isProcessing && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 flex flex-col items-center justify-center p-6 border border-red-500/30 bg-red-500/5 rounded-lg text-center">
+            <AlertCircle size={32} className="text-red-500 mb-4" />
+            <p className="text-red-500 text-sm tracking-widest font-bold mb-6">{error}</p>
+            <div className="flex gap-4">
+               <button onClick={() => setError(null)} className="px-6 py-2 bg-red-500/20 text-red-400 hover:bg-red-500/40 transition-colors rounded text-xs tracking-[0.2em]">
+                 ACKNOWLEDGE & RESTART
+               </button>
+               {error.includes("Fallback to Demo") && (
+                 <button onClick={simulatePipeline} className="px-6 py-2 bg-[#00f0ff]/20 text-[#00f0ff] hover:bg-[#00f0ff]/40 transition-colors rounded text-xs tracking-[0.2em]">
+                   RUN DEMO
+                 </button>
+               )}
+            </div>
+          </motion.div>
+        )}
+      </div>
     </div>
   );
 };

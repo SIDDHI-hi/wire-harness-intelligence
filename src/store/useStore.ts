@@ -9,10 +9,13 @@ interface AppState {
   setAppState: (state: 'landing' | 'splash' | 'upload' | 'dashboard') => void;
   activePanel: 'viewer' | 'netlist' | 'ar';
   setActivePanel: (panel: 'viewer' | 'netlist' | 'ar') => void;
+  
+  viewMode: 'netlist' | 'viewer2d' | 'viewer3d';
+  setViewMode: (mode: 'netlist' | 'viewer2d' | 'viewer3d') => void;
 
   // ── Harness Data (2D/3D viewers) ──
-  data: HarnessData;
-  setData: (newData: HarnessData) => void;
+  data: HarnessData | any;
+  setData: (newData: HarnessData | any) => void;
 
   // ── Netlist Data (table) ──
   netlistRows: NetlistRow[];
@@ -36,6 +39,17 @@ interface AppState {
   isGeneratingGLB: boolean;
   setIsGeneratingGLB: (generating: boolean) => void;
 
+  selectedItem: any | null;
+  setSelectedItem: (item: any | null) => void;
+  updateNodePosition: (id: string, x: number, y: number) => void;
+  updateNodePosition3D: (id: string, x: number, y: number, z: number) => void;
+
+  // --- DATABASE & SESSION ACTIONS ---
+  projects: any[];
+  fetchProjects: () => Promise<void>;
+  saveCurrentProject: (name?: string) => Promise<void>;
+  resetSession: () => void;
+
   // ── Mode Toggles ──
   compareMode: boolean;
   toggleCompareMode: () => void;
@@ -57,12 +71,14 @@ interface AppState {
   setError: (err: string | null) => void;
 }
 
-export const useStore = create<AppState>((set) => ({
+export const useStore = create<AppState>((set, get) => ({
   // Navigation
   appState: 'landing',
   setAppState: (state) => set({ appState: state }),
   activePanel: 'viewer',
   setActivePanel: (panel) => set({ activePanel: panel }),
+  viewMode: 'netlist',
+  setViewMode: (mode) => set({ viewMode: mode }),
 
   // Harness Data
   data: mockHarnessData,
@@ -90,17 +106,80 @@ export const useStore = create<AppState>((set) => ({
   isGeneratingGLB: false,
   setIsGeneratingGLB: (generating) => set({ isGeneratingGLB: generating }),
 
+  selectedItem: null,
+  setSelectedItem: (item) => set({ selectedItem: item }),
+  updateNodePosition: (id, x, y) => set((state) => {
+    if (state.data?.connectors) {
+      const updated = state.data.connectors.map((c: any) => 
+        c.id === id ? { ...c, x, y } : c
+      );
+      return { data: { ...state.data, connectors: updated } };
+    }
+    if (state.data?.nodes) {
+      const updated = state.data.nodes.map((n: any) => 
+        n.id === id ? { ...n, x, y } : n
+      );
+      return { data: { ...state.data, nodes: updated } };
+    }
+    return state;
+  }),
+  updateNodePosition3D: (id, x, y, z) => set((state) => {
+    let newData = { ...state.data };
+    if (newData?.connectors) {
+      newData.connectors = newData.connectors.map((c: any) => 
+        c.id === id ? { ...c, x, y, z, coordinates_3d: { x, y, z } } : c
+      );
+    }
+    if (newData?.nodes) {
+      newData.nodes = newData.nodes.map((n: any) => 
+        n.id === id ? { ...n, x, y, z, coordinates_3d: { x, y, z } } : n
+      );
+    }
+    return { data: newData };
+  }),
+
+  // Database actions
+  projects: [],
+  fetchProjects: async () => {
+    try {
+      const res = await fetch('http://localhost:8000/api/projects');
+      const projects = await res.json();
+      set({ projects });
+    } catch (err) {
+      console.error("Failed to fetch projects:", err);
+    }
+  },
+  saveCurrentProject: async (name) => {
+    const { data } = get();
+    if (!data) return;
+    try {
+      const res = await fetch('http://localhost:8000/api/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name || `Project_${new Date().getTime()}`,
+          data: data
+        }),
+      });
+      if (res.ok) {
+        get().fetchProjects();
+      }
+    } catch (err) {
+      console.error("Failed to save project:", err);
+    }
+  },
+  resetSession: () => set({
+    appState: 'upload',
+    viewMode: 'netlist',
+    data: mockHarnessData,
+    selectedItem: null
+  }),
+
   // Mode Toggles
   compareMode: false,
-  toggleCompareMode: () => set((state) => ({
-    compareMode: !state.compareMode,
-    faultMode: false,
-  })),
+  toggleCompareMode: () => set((state) => ({ compareMode: !state.compareMode, faultMode: false })),
   faultMode: false,
-  toggleFaultMode: () => set((state) => ({
-    faultMode: !state.faultMode,
-    compareMode: false,
-  })),
+  toggleFaultMode: () => set((state) => ({ faultMode: !state.faultMode, compareMode: false })),
   showNetlist: false,
   toggleNetlist: () => set((state) => ({ showNetlist: !state.showNetlist })),
   showAR: false,

@@ -1,11 +1,7 @@
-// ===================================================================
-// Sidebar.tsx — Enhanced sidebar with all navigation items
-// Includes: Dashboard, Netlist, AR, Diff Engine, Fault Map toggles
-// ===================================================================
 import React from 'react';
 import { 
   Activity, Layers, Database, Target, Zap, Table2, 
-  Glasses, FileSpreadsheet, ChevronRight 
+  Glasses, FileSpreadsheet, ChevronRight, Plus
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useStore } from '../../store/useStore';
@@ -14,7 +10,7 @@ export const Sidebar: React.FC = () => {
   const { 
     faultMode, compareMode, showNetlist, showAR, appState,
     toggleFaultMode, toggleCompareMode, toggleNetlist, toggleAR,
-    activePanel, setActivePanel,
+    activePanel, setActivePanel, resetSession
   } = useStore();
 
   const navItems = [
@@ -62,23 +58,36 @@ export const Sidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="w-20 lg:w-64 h-full glass-panel flex flex-col justify-between p-3 lg:p-4 z-50 border-r border-white/5 bg-dark-900/60">
+    <aside className="w-20 lg:w-64 h-full glass-panel flex flex-col justify-between p-3 lg:p-4 z-50 border-r border-white/5 bg-dark-900/60 font-mono">
       <div>
-        {/* ── Brand ── */}
-        <div className="flex items-center gap-3 mb-8 px-2">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-neon-amber/20 to-neon-amber/5 flex items-center justify-center border border-neon-amber/20 shadow-[0_0_15px_rgba(245,158,11,0.15)]">
-            <Zap size={20} className="text-neon-amber" />
+        {/* Logo */}
+        <div className="flex items-center gap-3 mb-8 px-2 text-[#00E5FF]">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-neon-amber/20 to-neon-amber/5 flex items-center justify-center border border-neon-amber/20 shadow-[0_0_15px_rgba(245,158,11,0.15)] shrink-0">
+             <Zap size={20} className="text-[#00E5FF]" />
           </div>
-          <div className="hidden lg:block">
-            <h1 className="font-bold text-sm uppercase tracking-[0.15em] text-white leading-tight font-mono">
-              Wire Harness
-            </h1>
-            <p className="text-[10px] text-gray-500 tracking-[0.2em] uppercase">Intelligence</p>
-          </div>
+          <h1 className="hidden lg:block font-bold text-sm uppercase tracking-widest leading-tight">
+            Wire Harness<br/><span className="text-white/40">Intelligence</span>
+          </h1>
         </div>
+
+        {/* New Extraction Button */}
+        <button 
+          onClick={resetSession}
+          className="hidden lg:flex w-full items-center justify-center gap-2 mb-8 px-4 py-3 rounded bg-[#00E5FF]/10 text-[#00E5FF] border border-[#00E5FF]/20 hover:bg-[#00E5FF]/20 transition-all text-[11px] font-bold tracking-[0.2em]"
+        >
+          <Plus size={16} /> NEW EXTRACTION
+        </button>
+        {/* Mobile New Project Button */}
+        <button 
+          onClick={resetSession}
+          className="lg:hidden w-full flex items-center justify-center mb-8 p-3 rounded bg-[#00E5FF]/10 text-[#00E5FF] border border-[#00E5FF]/20 hover:bg-[#00E5FF]/20 transition-all"
+        >
+          <Plus size={20} />
+        </button>
 
         {/* ── Navigation ── */}
         <nav className="flex flex-col gap-1.5">
+          <h2 className="hidden lg:block text-[10px] text-white/40 tracking-[0.3em] font-bold mb-3 px-2">VIEWPORT</h2>
           {navItems.map((item, i) => (
             <React.Fragment key={item.label}>
               {item.divider && (
@@ -123,19 +132,15 @@ export const Sidebar: React.FC = () => {
         </nav>
       </div>
 
-      {/* ── Status Bar ── */}
       <div className="px-2">
-        <div className="flex items-center gap-3 p-3 rounded-xl bg-dark-800/40 border border-white/5">
-          <div className="relative">
-            <Database size={18} className="text-gray-500" />
-            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-          </div>
+        <div className="flex items-center gap-3 p-3 rounded-xl text-gray-500 border border-white/5 bg-white/5">
+          <Database size={20} className="text-green-500" />
           <div className="hidden lg:block">
-            <p className="text-[11px] text-gray-400 font-medium">System Online</p>
-            <p className="text-[9px] text-gray-600 font-mono">Pipeline Ready</p>
+             <span className="block text-[10px] font-bold tracking-widest uppercase">System Online</span>
+             <span className="block text-[10px] font-bold tracking-widest uppercase">SQLite Connected</span>
           </div>
         </div>
       </div>
     </aside>
   );
-};
+};  
