@@ -9,7 +9,9 @@ import { useStore } from './store/useStore';
 import { ExportPanel } from './components/panels/ExportPanel';
 import { InspectorPanel } from './components/panels/InspectorPanel';
 import { AccuracyPanel } from './components/panels/AccuracyPanel';
-import { Settings2, Activity, Download } from 'lucide-react'; 
+import { AnalysisPanel } from './components/panels/AnalysisPanel';
+import { PredictionPanel } from './components/panels/PredictionPanel';
+import { Settings2, Activity, Download, Zap, TrendingDown } from 'lucide-react'; 
 
 // --- UPGRADED COMPONENT: Enterprise Netlist Table ---
 const NetlistTable = () => {
@@ -90,7 +92,7 @@ const NetlistTable = () => {
 function App() {
   const { appState, setAppState, viewMode, undo } = useStore();
   
-  const [activeTab, setActiveTab] = useState<'inspector' | 'accuracy' | 'export'>('inspector');
+  const [activeTab, setActiveTab] = useState<'inspector' | 'accuracy' | 'export' | 'analysis' | 'prediction'>('inspector');
 
   // --- NEW: GLOBAL CTRL+Z LISTENER ---
   useEffect(() => {
@@ -166,6 +168,18 @@ function App() {
                       >
                           <Download size={14} /> Export
                       </button>
+                      <button 
+                        onClick={() => setActiveTab('analysis')} 
+                        className={`flex-1 py-4 text-[10px] uppercase tracking-widest font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'analysis' ? 'text-[#00E5FF] border-b-2 border-[#00E5FF] bg-[#00E5FF]/5' : 'text-gray-500 hover:text-gray-300 hover:bg-white/5'}`}
+                      >
+                          <Zap size={14} /> Analysis
+                      </button>
+                      <button 
+                        onClick={() => setActiveTab('prediction')} 
+                        className={`flex-1 py-4 text-[10px] uppercase tracking-widest font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'prediction' ? 'text-purple-400 border-b-2 border-purple-400 bg-purple-400/5' : 'text-gray-500 hover:text-gray-300 hover:bg-white/5'}`}
+                      >
+                          <TrendingDown size={14} /> Predict
+                      </button>
                   </div>
 
                   {/* TAB CONTENT AREA */}
@@ -184,6 +198,16 @@ function App() {
                           {activeTab === 'export' && (
                               <motion.div key="export" initial={{opacity:0, y:10}} animate={{opacity:1, y:0}} exit={{opacity:0, y:-10}} transition={{duration:0.2}} className="absolute inset-0">
                                   <ExportPanel />
+                              </motion.div>
+                          )}
+                          {activeTab === 'analysis' && (
+                              <motion.div key="analysis" initial={{opacity:0, y:10}} animate={{opacity:1, y:0}} exit={{opacity:0, y:-10}} transition={{duration:0.2}} className="absolute inset-0">
+                                  <AnalysisPanel />
+                              </motion.div>
+                          )}
+                          {activeTab === 'prediction' && (
+                              <motion.div key="prediction" initial={{opacity:0, y:10}} animate={{opacity:1, y:0}} exit={{opacity:0, y:-10}} transition={{duration:0.2}} className="absolute inset-0">
+                                  <PredictionPanel />
                               </motion.div>
                           )}
                       </AnimatePresence>

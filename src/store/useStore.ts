@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { mockHarnessData } from '../mockData'; // Fallback data
 import type { HarnessData } from '../mockData';
+import type { AnalysisResult } from '../lib/electricalAnalysis';
 
 interface AppState {
   appState: 'splash' | 'upload' | 'dashboard';
@@ -37,6 +38,12 @@ interface AppState {
   
   faultMode: boolean;
   toggleFaultMode: () => void;
+
+  // --- ELECTRICAL ANALYSIS ---
+  analysisResult: AnalysisResult | null;
+  setAnalysisResult: (result: AnalysisResult | null) => void;
+  analysisVoltage: number;
+  setAnalysisVoltage: (v: number) => void;
 }
 
 export const useStore = create<AppState>((set, get) => ({
@@ -153,4 +160,10 @@ export const useStore = create<AppState>((set, get) => ({
   
   faultMode: false,
   toggleFaultMode: () => set((state) => ({ faultMode: !state.faultMode, compareMode: false })),
+
+  // --- ELECTRICAL ANALYSIS ---
+  analysisResult: null,
+  setAnalysisResult: (result) => set({ analysisResult: result }),
+  analysisVoltage: 12,
+  setAnalysisVoltage: (v) => set({ analysisVoltage: v }),
 }));
